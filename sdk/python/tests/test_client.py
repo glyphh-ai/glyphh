@@ -13,7 +13,6 @@ from jsonschema import validate
 import glyphh
 import glyphh.client
 from glyphh import (
-    DEFAULT_URL,
     Ada,
     AdaError,
     AdaTimeoutError,
@@ -38,6 +37,9 @@ ROOT = Path(__file__).parents[3]
 CONTRACT = json.loads((ROOT / "contract" / "contract.json").read_text())
 FIXTURES = json.loads((ROOT / "contract" / "fixtures.json").read_text())
 URL = "https://ada.test"
+#: The hosts of the service that is shut down, spelled in parts so that no file of the package (the sdist carries
+#: these tests) holds one whole.
+OLD_HOSTS = tuple(f"{name}.glyphh.ai" for name in ("ada", "api", "platform"))
 
 
 class Fake:
@@ -496,20 +498,73 @@ def test_3_0s_calls_name_their_functions_and_a_long_learn_is_waited_for(clock):
 # the address and the key
 
 
-def test_the_url_defaults_to_ada_cloud_and_the_key_comes_from_the_environment(monkeypatch, tmp_path):
+@pytest.fixture
+def bare(monkeypatch, tmp_path):
+    """Nothing configured: no environment, nothing kept on this machine."""
     for name in ("GLYPHH_ADA_URL", "GLYPHH_API_KEY"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path))  # no key kept on this machine
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return tmp_path
+
+
+def test_the_key_comes_from_the_argument_the_environment_or_what_login_kept(bare, monkeypatch):
     with pytest.raises(AdaError) as caught:
-        Ada()
+        Ada(URL)
     assert caught.value.code == "E_CONFIG" and "GLYPHH_API_KEY" in caught.value.message
     assert "glyphh login" in caught.value.message
     glyphh.credentials.save_key("glyphh_ak_kept")  # what glyphh login keeps
-    assert Ada().key == "glyphh_ak_kept" and Ada().url == DEFAULT_URL == "https://ada.glyphh.ai"
+    assert Ada(URL).key == "glyphh_ak_kept"
     monkeypatch.setenv("GLYPHH_API_KEY", "glyphh_ak_env")
-    assert Ada().key == "glyphh_ak_env"
-    monkeypatch.setenv("GLYPHH_ADA_URL", "http://ada:8080/")
+    assert Ada(URL).key == "glyphh_ak_env" and Ada(URL, "glyphh_ak_given").key == "glyphh_ak_given"
+
+
+def test_no_address_is_built_in_none_set_is_a_clear_error(bare):
+    assert not hasattr(glyphh, "DEFAULT_URL") and not hasattr(glyphh.client, "DEFAULT_URL")
+    assert "DEFAULT_URL" not in glyphh.__all__
+    for make in (lambda: Ada(key="glyphh_ak_x"), lambda: Ada(), lambda: Ada(url="", key="glyphh_ak_x")):
+        with pytest.raises(AdaError) as caught:
+            make()
+        said = caught.value.message
+        assert caught.value.code == "E_CONFIG" and type(caught.value) is AdaError
+        assert "GLYPHH_ADA_URL" in said and "url=" in said and "glyphh login --url" in said
+        assert "glyphh.ai" not in said
+    glyphh.credentials.save_key("glyphh_ak_kept")  # a key kept by an older glyphh login, with no address beside it
+    with pytest.raises(AdaError) as caught:
+        Ada()
+    assert caught.value.code == "E_CONFIG" and "GLYPHH_ADA_URL" in caught.value.message
+    with pytest.raises(AdaError) as caught:
+        Ada("ada.example.com", "glyphh_ak_x")  # not an address a request can go to
+    assert caught.value.code == "E_CONFIG" and "https://" in caught.value.message
+
+
+def test_the_address_is_the_argument_then_the_environment_then_what_login_kept(bare, monkeypatch):
+    glyphh.credentials.save_key("glyphh_ak_kept", url="https://kept.example/")  # glyphh login --url
+    assert glyphh.credentials.read_url() == "https://kept.example"
+    kept = Ada()
+    assert (kept.url, kept.key) == ("https://kept.example", "glyphh_ak_kept")
+    monkeypatch.setenv("GLYPHH_ADA_URL", "http://ada:8080/")  # the environment wins over what is kept
     assert Ada().url == "http://ada:8080"
+    assert Ada("https://given.example/").url == "https://given.example"  # the argument wins over both
+    assert Ada(url="https://given.example").url == "https://given.example"
+    monkeypatch.setenv("GLYPHH_ADA_URL", "")  # set to nothing is not set
+    assert Ada().url == "https://kept.example"
+    monkeypatch.setenv("GLYPHH_API_KEY", "glyphh_ak_env")  # a key from the environment still finds the kept address
+    assert (Ada().url, Ada().key) == ("https://kept.example", "glyphh_ak_env")
+    client = Ada(transport=Fake((200, {"models": []})), retry_deadline=0)
+    client.models()
+    assert client._send.calls[0][1] == "https://kept.example/v1/models"
+
+
+def test_nothing_in_the_package_names_a_glyphh_host():
+    """What is built into the wheel and the sdist: the module, its README and its pyproject."""
+    package = Path(glyphh.__file__).parent
+    built = [*sorted(package.rglob("*.py")), ROOT / "sdk/python/README.md", ROOT / "sdk/python/pyproject.toml"]
+    assert len(built) > 6
+    for path in built:
+        text = path.read_text()
+        for host in OLD_HOSTS:
+            assert host not in text, (path.name, host)
+        assert path.suffix == ".md" or "DEFAULT_URL" not in text, path.name  # the README says it is gone
 
 
 def test_usage_is_typed_in_the_servers_shape():
@@ -549,11 +604,16 @@ def test_retry_after_as_a_date_and_a_transport_that_answers_no_headers(clock):
     assert client.models() == []
 
 
-def test_the_docs_tell_the_cloud_story():
-    """What a customer and Claude read: Glyphh is Ada, Ada Cloud and an API key, nothing to host. No doc, skill or
-    manifest names what Glyphh no longer is."""
-    for doc in ("README.md", "sdk/python/README.md", "sdk/typescript/README.md"):
-        assert "ada.glyphh.ai" in (ROOT / doc).read_text(), doc
+def test_the_docs_say_ada_is_where_you_run_it():
+    """What a user and Claude read: Ada, an API key, and an address that is theirs to set (Ada Cloud is shut down, so
+    no doc gives a Glyphh host to call). No doc, skill or manifest names what Glyphh no longer is."""
+    assert "shut down" in (ROOT / "README.md").read_text()  # the one place the old hosts are still named
+    for doc in ("sdk/python/README.md", "sdk/typescript/README.md", "plugins/glyphh/skills/ada/SKILL.md", "plugins/glyphh/skills/glyphh-cli/SKILL.md"):
+        text = (ROOT / doc).read_text()
+        assert "GLYPHH_ADA_URL" in text, doc
+        for host in OLD_HOSTS:
+            assert host not in text, (doc, host)
+    assert "glyphh.ai" not in (ROOT / "plugins/glyphh/.mcp.json").read_text()
     docs = [
         ROOT / "README.md",
         ROOT / "CONTRIBUTING.md",
@@ -566,11 +626,11 @@ def test_the_docs_tell_the_cloud_story():
     ]
     for path in docs:
         text = path.read_text()
-        for gone in ("rrotor", "self-host", "Self-host", "install.sh", "runtime key", "model.py", "glyphh.app", "licence key", "license key", "glyphh bot", "glyphh.bots", "HostedBots", "Runtime", "glyphh-memory", "Pipedream"):
+        for gone in ("self-host", "Self-host", "install.sh", "runtime key", "model.py", "glyphh.app", "licence key", "license key", "glyphh bot", "glyphh.bots", "HostedBots", "Runtime", "glyphh-memory", "Pipedream"):
             assert gone not in text, (path.name, gone)
     assert "Labs project" in (ROOT / "README.md").read_text() and "Apache-2.0" in (ROOT / "README.md").read_text()
     assert "GLYPHH_API_KEY" in (ROOT / "sdk/python/README.md").read_text()
-    assert glyphh.__version__ == "4.0.0"
+    assert glyphh.__version__ == "5.0.0"
     for doc in ("sdk/python/README.md", "sdk/typescript/README.md", "plugins/glyphh/skills/ada/SKILL.md"):
         text = (ROOT / doc).read_text()
         assert "ada-1-0" in text and "upgrade" in text, doc

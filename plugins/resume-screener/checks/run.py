@@ -1,5 +1,6 @@
-"""Run the checks of docs/checks.md against your own Ada Cloud account (GLYPHH_API_KEY; GLYPHH_ADA_URL when it is
-not https://ada.glyphh.ai). Each check makes its own models, named `check...`; delete them after.
+"""Run the checks of docs/checks.md against your own Ada. Both are required, and no address is built in:
+GLYPHH_ADA_URL (where your Ada answers, for example your rrotor) and GLYPHH_API_KEY. Each check makes its own
+models, named `check...`; delete them after.
 
     python run.py carried-over --corpus DIR
     python run.py others-design --corpus DIR      then     python run.py others-heldout --corpus DIR
@@ -24,9 +25,24 @@ sys.path[:0] = [str(HERE.parent / "skills" / "screen-application" / "scripts"), 
 import checks  # noqa: E402
 
 
+def configured(name: str, what: str) -> str:
+    """A required setting from the environment; unset, the run stops and says how to set it."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        sys.exit(f"{name} is not set: set it to {what}. Nothing is built in.")
+    return value
+
+
+def address() -> str:
+    url = configured("GLYPHH_ADA_URL", "the address where your Ada answers (for example your rrotor's), starting with https://")
+    if not url.startswith(("http://", "https://")):
+        sys.exit(f"GLYPHH_ADA_URL must start with http:// or https://: {url!r}.")
+    return url.rstrip("/")
+
+
 async def ada(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
-    url = os.environ.get("GLYPHH_ADA_URL", "https://ada.glyphh.ai").rstrip("/") + path
-    heads = {"authorization": f"Bearer {os.environ['GLYPHH_API_KEY']}", "content-type": "application/json"}
+    url = address() + path
+    heads = {"authorization": f"Bearer {configured('GLYPHH_API_KEY', 'an API key of your Ada')}", "content-type": "application/json"}
     data = json.dumps(body).encode() if body is not None else None
     while True:
         try:
@@ -43,6 +59,7 @@ def main() -> None:
     parser.add_argument("check")
     parser.add_argument("--corpus")
     args = parser.parse_args()
+    address(), configured("GLYPHH_API_KEY", "an API key of your Ada")  # said before any work starts
     name, _, mode = args.check.partition("-")
     corpus = Path(args.corpus) if args.corpus else None
     run = {

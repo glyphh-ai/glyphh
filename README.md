@@ -1,8 +1,14 @@
 # Glyphh Ada: the decision engine
 
 **A Glyphh Labs project. It's open source under Apache-2.0 and is no longer a hosted service.** Ada Cloud
-(`ada.glyphh.ai`, `api.glyphh.ai`, `platform.glyphh.ai`) is being shut down. The code is all here for you to read,
+(`ada.glyphh.ai`, `api.glyphh.ai`, `platform.glyphh.ai`) is shut down. The code is all here for you to read,
 run and build on. More about Glyphh: [glyphh.ai](https://glyphh.ai).
+
+**Ada answers where you run it.** The SDKs, the `glyphh` command and the plugins have no host built in: you point
+them at where your Ada runs, for example your own [rrotor](https://github.com/glyphh-ai/rrotor), which answers the
+same Ada API, or the server in this repository. Set `GLYPHH_ADA_URL` (or pass `url` to the client, or run
+`glyphh login --url https://...` once to keep the address beside your API key); with none of them the SDK refuses
+with a clear error and never falls back to a default.
 
 Ada is a classifier that learns from precedent. You describe your cases once as a JSON spec, load past cases with
 their outcomes, then ask about a new case. Ada answers from the cases most like it:

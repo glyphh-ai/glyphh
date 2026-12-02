@@ -2,7 +2,7 @@
 // request as Ada expects it, every answer read right, every refusal its typed AdaError; jobs waited for with their
 // progress; what may be sent again, sent again, and nothing else.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +12,6 @@ import {
   AdaTimeoutError,
   AuthError,
   BusyError,
-  DEFAULT_URL,
   FewRolesError,
   JobFailedError,
   LimitError,
@@ -31,8 +30,10 @@ import {
   NoChangeError,
   SUPPORTED_ADA,
   SUPPORTED_CONTRACT,
+  adaUrl,
   asDecision,
 } from "../dist/index.js";
+import * as sdk from "../dist/index.js";
 
 test("typed outputs read in their own terms", () => {
   const d = asDecision({
@@ -447,14 +448,51 @@ test("3.0's calls name their functions, and a long learn is waited for", async (
   assert.deepEqual(l.calls[0].body.inputs, { sample: 50 });
 });
 
-test("the URL defaults to Ada Cloud, and the key comes from the environment", async () => {
+test("no address is built in: with none set, a clear E_CONFIG says how to set one", async () => {
   for (const name of ["GLYPHH_ADA_URL", "GLYPHH_API_KEY"]) delete process.env[name];
-  assert.throws(() => new Ada(), (e) => e.code === "E_CONFIG" && /GLYPHH_API_KEY/.test(e.message));
+  assert.equal("DEFAULT_URL" in sdk, false);
+  const unset = (e) =>
+    e instanceof AdaError && e.constructor === AdaError && e.code === "E_CONFIG" && /GLYPHH_ADA_URL/.test(e.message) && /\{ url \}/.test(e.message) && !/glyphh\.ai/.test(e.message);
+  assert.throws(() => new Ada(), unset);
+  assert.throws(() => new Ada({ key: "glyphh_ak_x" }), unset);
+  assert.throws(() => new Ada({ url: "", key: "glyphh_ak_x" }), unset);
+  assert.throws(() => adaUrl(), unset);
+  process.env.GLYPHH_ADA_URL = ""; // set to nothing is not set
+  assert.throws(() => new Ada({ key: "glyphh_ak_x" }), unset);
+  assert.throws(() => new Ada({ url: "ada.example.com", key: "glyphh_ak_x" }), (e) => e.code === "E_CONFIG" && /https:\/\//.test(e.message));
+  delete process.env.GLYPHH_ADA_URL;
+});
+
+test("the address is options.url, then GLYPHH_ADA_URL; the key is options.key, then GLYPHH_API_KEY", async () => {
+  for (const name of ["GLYPHH_ADA_URL", "GLYPHH_API_KEY"]) delete process.env[name];
+  assert.throws(() => new Ada({ url: URL_ }), (e) => e.code === "E_CONFIG" && /GLYPHH_API_KEY/.test(e.message));
   process.env.GLYPHH_API_KEY = "glyphh_ak_env";
-  assert.equal(new Ada().url, DEFAULT_URL);
-  assert.equal(DEFAULT_URL, "https://ada.glyphh.ai");
   process.env.GLYPHH_ADA_URL = "http://ada:8080/";
-  assert.equal(new Ada().url, "http://ada:8080");
+  assert.equal(new Ada().url, "http://ada:8080"); // the environment
+  assert.equal(new Ada({ url: "https://given.example/" }).url, "https://given.example"); // the argument wins over it
+  assert.equal(adaUrl("https://given.example//"), "https://given.example");
+  const calls = [];
+  const transport = async (method, url, headers) => (calls.push([url, headers.authorization]), { status: 200, body: '{"models":[]}' });
+  await new Ada({ transport, retryDeadline: 0 }).models();
+  await new Ada({ url: "https://given.example", key: "glyphh_ak_given", transport, retryDeadline: 0 }).models();
+  assert.deepEqual(calls, [
+    ["http://ada:8080/v1/models", "Bearer glyphh_ak_env"],
+    ["https://given.example/v1/models", "Bearer glyphh_ak_given"],
+  ]);
+  for (const name of ["GLYPHH_ADA_URL", "GLYPHH_API_KEY"]) delete process.env[name];
+});
+
+test("nothing in the built package names a Glyphh host", () => {
+  const root = new URL("../", import.meta.url);
+  const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
+  assert.deepEqual(pkg.files, ["dist", "README.md", "LICENSE"]); // what npm publishes, beside package.json
+  const dist = readdirSync(new URL("dist/", root), { recursive: true }).map((name) => `dist/${name}`).filter((name) => /\.(js|ts|map)$/.test(name));
+  assert.ok(dist.includes("dist/index.js") && dist.includes("dist/index.d.ts"));
+  for (const name of [...dist, "README.md", "package.json", "src/index.ts"]) {
+    const text = readFileSync(new URL(name, root), "utf8");
+    for (const host of ["ada", "api", "platform"].map((name) => `${name}.glyphh.ai`)) assert.equal(text.includes(host), false, `${name} names ${host}`);
+    if (!name.endsWith(".md")) assert.equal(text.includes("DEFAULT_URL"), false, `${name} has DEFAULT_URL`); // the README says it is gone
+  }
 });
 
 test("usage is the server's shape: the month, its reset, precedents, requests and calls a second", async () => {

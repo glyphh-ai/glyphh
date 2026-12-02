@@ -84,7 +84,11 @@ const freshState = (): Host['state'] => ({
   inviteLink: value(null),
 })
 
-export function fakeHost(opts: { surface?: RenderSurface; server?: string } = {}) {
+/** What GLYPHH_SERVER_URL is set to in this fake world: the address only ever comes from configuration. */
+export const SERVER = 'https://glyphh.test'
+
+/** `server: null`: GLYPHH_SERVER_URL is not set. */
+export function fakeHost(opts: { surface?: RenderSurface; server?: string | null } = {}) {
   const asked: string[] = []
   const server = fakeServer()
   const disk = fakeFiles()
@@ -96,7 +100,7 @@ export function fakeHost(opts: { surface?: RenderSurface; server?: string } = {}
     return { content: [{ type: 'text', text: '{"tabId":"t1"}' }], isError: false } as McpToolResult
   }
   const gh: Host = {
-    env: { home: async () => HOME, server: async () => opts.server },
+    env: { home: async () => HOME, server: async () => (opts.server === null ? undefined : (opts.server ?? SERVER)) },
     http: { fetch: (url, init) => server.fetch(url, init) },
     fs: disk.fs,
     process: { run: disk.run },

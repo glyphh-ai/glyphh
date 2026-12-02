@@ -1,7 +1,7 @@
-"""Ada for Python: your models in Ada Cloud (https://ada.glyphh.ai), called with an API key."""
+"""Ada for Python: your models in Ada, where you run it (for example your rrotor), called with an API key. No address
+is built in: `Ada(url=...)`, GLYPHH_ADA_URL, or `glyphh login --url ...`."""
 
 from .client import (
-    DEFAULT_URL,
     FINAL,
     SUPPORTED_ADA,
     SUPPORTED_CONTRACT,
@@ -62,7 +62,6 @@ from .errors import (
 )
 
 __all__ = [
-    "DEFAULT_URL",
     "FINAL",
     "SUPPORTED_ADA",
     "SUPPORTED_CONTRACT",
@@ -119,4 +118,4 @@ __all__ = [
     "VersionGoneError",
     "VersionMissingError",
 ]
-__version__ = "4.0.0"
+__version__ = "5.0.0"

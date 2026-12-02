@@ -1,15 +1,14 @@
 /**
- * @glyphh-ai/glyphh — Ada Cloud, for one API key. Every call is one request to Ada's API at https://ada.glyphh.ai
- * (a job-backed call: one request, then its job's progress), with the key as the bearer.
+ * @glyphh-ai/glyphh — Ada, where you run it (for example your rrotor), for one API key. Every call is one request to
+ * Ada's API (a job-backed call: one request, then its job's progress), with the key as the bearer. No address is built
+ * in: it is `options.url`, else GLYPHH_ADA_URL; with neither, `new Ada()` throws AdaError E_CONFIG.
  *
- *     const ada = new Ada();                                 // GLYPHH_API_KEY from the environment
+ *     const ada = new Ada();                                 // GLYPHH_ADA_URL and GLYPHH_API_KEY from the environment
  *     const d = await ada.decide("tickets", { ticket: { ... } });
  *     if (d.ask) await sendToAPerson(d);                     // d.outcome is the best guess, for them to see
  *     else act(d.outcome);
  */
 
-/** Where Ada answers. GLYPHH_ADA_URL moves it, e.g. to a local server under test. */
-export const DEFAULT_URL = "https://ada.glyphh.ai";
 /**
  * The contract (contract/contract.json) this SDK speaks. A server that speaks a newer one (its Glyphh-Contract header,
  * or /v1/ada's `contract`) is refused with ClientTooOldError, asking for the SDK to be upgraded.
@@ -328,7 +327,7 @@ export type Transport = (
 export type Progress = (job: Job) => void;
 
 export interface AdaOptions {
-  /** Ada's address; else GLYPHH_ADA_URL, or https://ada.glyphh.ai. */
+  /** Where Ada answers; else GLYPHH_ADA_URL. With neither, AdaError E_CONFIG: no address is built in. */
   url?: string;
   /** An API key; else GLYPHH_API_KEY. */
   key?: string;
@@ -608,7 +607,7 @@ export function tooOld(contract: unknown): ClientTooOldError | undefined {
   if (typeof n !== "number" || !Number.isInteger(n) || n <= SUPPORTED_CONTRACT) return undefined;
   return new ClientTooOldError(
     "E_CLIENT_TOO_OLD",
-    `Ada Cloud speaks contract ${n}; this @glyphh-ai/glyphh speaks contract ${SUPPORTED_CONTRACT}. Upgrade it: npm install @glyphh-ai/glyphh@latest.`,
+    `Ada speaks contract ${n}; this @glyphh-ai/glyphh speaks contract ${SUPPORTED_CONTRACT}. Upgrade it: npm install @glyphh-ai/glyphh@latest.`,
     0,
     { contract: n, supported: SUPPORTED_CONTRACT },
   );
@@ -747,7 +746,24 @@ const FS = "node:fs/promises";
 const files = async (): Promise<Files> => (await import(FS)) as Files;
 
 /**
- * Ada Cloud, for one API key. Calls safe to send again (reads, and writes, which carry an Idempotency-Key) are retried
+ * Where Ada answers, with no address built in: `url` when given, else GLYPHH_ADA_URL. With neither, an `AdaError`
+ * (E_CONFIG) that says how to set it.
+ */
+export function adaUrl(url?: string): string {
+  const found = (url || env("GLYPHH_ADA_URL") || "").trim().replace(/\/+$/, "");
+  if (!found) {
+    throw new AdaError(
+      "E_CONFIG",
+      "Where Ada answers is not set, and no address is built in: set GLYPHH_ADA_URL, or pass { url } to new Ada() (the address of where your Ada runs, for example your rrotor).",
+    );
+  }
+  if (!/^https?:\/\//.test(found)) throw new AdaError("E_CONFIG", `Ada's address must start with http:// or https://: "${found}".`);
+  return found;
+}
+
+/**
+ * Ada, where you run it, for one API key. The address is `options.url`, else GLYPHH_ADA_URL; with neither, E_CONFIG.
+ * Calls safe to send again (reads, and writes, which carry an Idempotency-Key) are retried
  * while Ada is unreachable for a moment, with backoff (Retry-After honoured), for up to `retryDeadline` seconds.
  */
 export class Ada {
@@ -762,13 +778,10 @@ export class Ada {
   readonly ada: AdaReleases;
 
   constructor(options: AdaOptions = {}) {
-    this.url = (options.url ?? env("GLYPHH_ADA_URL") ?? DEFAULT_URL).replace(/\/+$/, "");
+    this.url = adaUrl(options.url);
     this.#key = options.key ?? env("GLYPHH_API_KEY") ?? "";
     if (!this.#key) {
-      throw new AdaError(
-        "E_CONFIG",
-        "An API key is needed: set GLYPHH_API_KEY (make one on the platform's API Keys page, or ask Claude through the Glyphh connector).",
-      );
+      throw new AdaError("E_CONFIG", "An API key is needed: set GLYPHH_API_KEY, or pass { key } (the key is made where your Ada runs).");
     }
     this.#send = options.transport ?? fetchTransport;
     this.retryDeadline = options.retryDeadline ?? RETRY_DEADLINE;

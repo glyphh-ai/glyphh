@@ -1,5 +1,7 @@
-"""Set the Resume Screener up in your own Ada account, through the Glyphh SDK (pip install glyphh; `glyphh login`,
-or GLYPHH_API_KEY): make its six models and load the examples that ship with the plugin.
+"""Set the Resume Screener up in your own Ada, through the Glyphh SDK (pip install glyphh, 5 or later): make its six
+models and load the examples that ship with the plugin. Where your Ada answers is yours to set, and nothing is built
+in: `glyphh login --url <where your Ada answers>`, or GLYPHH_ADA_URL and GLYPHH_API_KEY. With either missing, it
+stops and says how to set it.
 
     python seed.py
 
@@ -17,6 +19,7 @@ Every example is a generated, fictional application: a program wrote it, and no 
 import argparse
 import gzip
 import json
+import sys
 from typing import Any
 
 from screener import steps
@@ -58,9 +61,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--prefix", default=steps.PREFIX, help="what your models' names begin with")
     args = parser.parse_args()
-    from glyphh import Ada
+    from glyphh import Ada, AdaError
 
-    setup(Ada(), args.prefix)
+    try:
+        ada = Ada()  # GLYPHH_ADA_URL, else the address glyphh login kept: nothing is built in
+    except AdaError as err:
+        sys.exit(err.message)
+    setup(ada, args.prefix)
 
 
 if __name__ == "__main__":

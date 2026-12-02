@@ -9,7 +9,9 @@ from typing import Any, Dict, Optional, Type
 
 class AdaError(Exception):
     """Ada refused, or could not be reached. `code` is the server's (E_AUTH, E_LIMIT, E_MODEL_MISSING, E_SPEC, ...),
-    or E_UNREACHABLE / E_CONFIG from the SDK itself; `status` is the HTTP status, 0 when there was none."""
+    or E_UNREACHABLE / E_CONFIG from the SDK itself (E_CONFIG: no API key, or no address for Ada, which is never built
+    in: set GLYPHH_ADA_URL, pass `url=`, or `glyphh login --url ...`); `status` is the HTTP status, 0 when there was
+    none."""
 
     def __init__(
         self,
@@ -34,8 +36,8 @@ class AdaError(Exception):
 
 
 class AuthError(AdaError):
-    """E_AUTH (401): no key, or not a live API key. Make one on the platform's API Keys page (or ask Claude, through
-    the Glyphh connector) and set GLYPHH_API_KEY."""
+    """E_AUTH (401): no key, or not a live API key. Make one where your Ada runs and set GLYPHH_API_KEY (or keep it
+    with `glyphh login`)."""
 
 
 class LimitError(AdaError):
