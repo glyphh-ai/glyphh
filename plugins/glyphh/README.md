@@ -1,24 +1,36 @@
 # glyphh
 
-The Glyphh plugin for Claude Code, 2.0.0 (release notes: [CHANGELOG.md](CHANGELOG.md)): Ada. Your Ada Cloud account,
-the Ada skill, the glyphh command, and the file ledger. Ada Cloud is Ada as an API that Glyphh runs: nothing to
-install or host. It speaks contract 5 of Ada Cloud (Ada versions); a server that speaks a newer one is said plainly
-in the panel and by the skill, with how to update the plugin.
+The Glyphh plugin for Claude Code, 3.0.0 (release notes: [CHANGELOG.md](CHANGELOG.md)): Ada. Your account on the
+server you run, the Ada skill, the glyphh command, and the file ledger. It speaks contract 5 of the Ada API (Ada
+versions); a server that speaks a newer one is said plainly in the panel and by the skill, with how to update the
+plugin.
 
 ```
 /plugin marketplace add glyphh-ai/glyphh
 /plugin install glyphh@glyphh
 ```
 
+## Where your Ada runs
+
+Ada Cloud, the service Glyphh ran, is shut down, and the plugin has no host built in. You point it at where your
+Ada runs, for example your own [rrotor](https://github.com/glyphh-ai/rrotor), with environment variables set before
+Claude starts:
+
+| Variable | Read by | Unset |
+|---|---|---|
+| `GLYPHH_MCP_URL` | `.mcp.json`: the address of your Ada's MCP endpoint, the `glyphh-cloud` connector that brings the `ada_*` tools | Claude Code cannot expand the address, so the connector is not loaded (it reports the missing variable); the rest of the plugin works |
+| `GLYPHH_SERVER_URL` | The account mod (`/glyphh`, sign-in): the address of the server's API | The panel and sign-in say "No server address is set" and how to set it, and call nothing |
+| `GLYPHH_ADA_URL` | The `glyphh` command and the SDKs (or `glyphh login --url https://...`, which keeps it beside your API key) | Every command refuses with `E_CONFIG` and says how to set it |
+
 | Part | What |
 |---|---|
 | The account (a hooks module, `hooks/register.tsx`) | `/glyphh`: sign in, the account, org, plan and billing panel. Needs `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1` (function hooks are early access in Claude Code 2.1) |
 | Sign-in from the chat (a skill, [`skills/glyphh-sign-in/SKILL.md`](skills/glyphh-sign-in/SKILL.md)) | Ask Claude *"sign in to Glyphh"*: Claude calls the account mod's `glyphh_login` |
-| Ada (a skill, [`skills/ada/SKILL.md`](skills/ada/SKILL.md), with `references/`) | Claude agrees a case with you, writes its spec, loads your history, backtests, tunes and asks Ada models in Ada Cloud, and makes an API key for your code, through the Glyphh connector's `ada_*` tools (`https://api.glyphh.ai/mcp`, which the plugin adds as `glyphh-cloud` in `.mcp.json`; you sign in to it once by OAuth, and a Glyphh connector you already added stands in for it). It says which Ada version a model runs, offers a newer stable with a backtest first (`ada_backtest` with `ada`, then `ada_upgrade` only when you agree, and how to roll back), explains betas, and warns of deprecations |
-| The glyphh command (a skill, [`skills/glyphh-cli/SKILL.md`](skills/glyphh-cli/SKILL.md)) | The same Ada work through the shell: `glyphh` from `pip install glyphh`, JSON out, on an API key (`glyphh login` keeps one for the machine, or `GLYPHH_API_KEY`) |
+| Ada (a skill, [`skills/ada/SKILL.md`](skills/ada/SKILL.md), with `references/`) | Claude agrees a case with you, writes its spec, loads your history, backtests, tunes and asks Ada models where your Ada runs, and makes an API key for your code, through the Glyphh connector's `ada_*` tools (the address in `GLYPHH_MCP_URL`, which the plugin adds as `glyphh-cloud` in `.mcp.json`; you sign in to it once by OAuth, and a Glyphh connector you already added stands in for it). It says which Ada version a model runs, offers a newer stable with a backtest first (`ada_backtest` with `ada`, then `ada_upgrade` only when you agree, and how to roll back), explains betas, and warns of deprecations |
+| The glyphh command (a skill, [`skills/glyphh-cli/SKILL.md`](skills/glyphh-cli/SKILL.md)) | The same Ada work through the shell: `glyphh` from `pip install glyphh`, JSON out, on an API key and your Ada's address (`glyphh login --url ...` keeps both for the machine, or `GLYPHH_API_KEY` and `GLYPHH_ADA_URL`) |
 | The file ledger (command hooks, `hooks/ledger.py`) | What Claude last changed in each file and why, handed back when it reads the file again |
 
-The skills and the ledger work without the variable; without it, sign-in from the chat points you to `/mcp` and the
+The skills and the ledger work without `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS`; without it, sign-in from the chat points you to `/mcp` and the
 `glyphh-cloud` connector.
 
 Other plugins and skills for Claude are at [github.com/glyphh-ai/plugins](https://github.com/glyphh-ai/plugins).
@@ -35,8 +47,8 @@ After the plugin adds a command, the desktop app may need **View › Reload** be
 
 ## The panel (`/glyphh`)
 
-Signed out, every section shows **Sign in**. The API is the server's (`GLYPHH_SERVER_URL`, default
-`https://api.glyphh.ai`); every call but the device flow's and `/v1/plans` carries `Authorization: Bearer <install
+Signed out, every section shows **Sign in**. The API is the server's, at the address in `GLYPHH_SERVER_URL`
+(required: there is no default, and unset the panel says how to set it); every call but the device flow's and `/v1/plans` carries `Authorization: Bearer <install
 token>`. Every section is drawn from one kit (`hooks/glyphh/ui.tsx`) in Claude's own type scale and theme colours:
 a title with one line under it, groups under small labels, rows (the thing, a dim line under it, its actions at the
 right), fields whose labels line up, chips for a kind or a state, one quiet line for an empty list, the panel's last
@@ -105,10 +117,10 @@ Signing out removes `install.json` (and a `license.json` an older plugin left).
 
 ## What it does on your computer
 
-**Where it sends things.** The mod talks to one host, `https://api.glyphh.ai` (`GLYPHH_SERVER_URL` changes it, for
-development). Nothing else leaves the machine.
+**Where it sends things.** The mod talks to one host, the one you set in `GLYPHH_SERVER_URL`; with it unset it
+talks to none. Nothing else leaves the machine.
 
-| When | What is sent to `api.glyphh.ai` |
+| When | What is sent to that server |
 |---|---|
 | Signing in (`/v1/device/code`, `/v1/device/token`) | The computer's short host name, the surface (desktop or terminal), the plugin's version and `machine_id`, a sha256 hash of this machine's id; the id itself never leaves |
 | Using the panel | Your install's token, and the account, org, member and billing requests you make there |
@@ -130,8 +142,8 @@ registry value or `wmic csproduct` on Windows), else the primary network interfa
 
 The command hooks run `python3` on `hooks/ledger.py`. The plugin ships no local MCP server and no built or bundled
 code: every file is the readable source that runs. `.mcp.json` names one server, `glyphh-cloud`, the remote Glyphh
-connector at `https://api.glyphh.ai/mcp`, which runs nothing on your computer: what you ask of it goes to that
-address once you have signed in to it by OAuth.
+connector at the address you set in `GLYPHH_MCP_URL` (`"url": "${GLYPHH_MCP_URL}"`, expanded by Claude Code), which
+runs nothing on your computer: what you ask of it goes to that address once you have signed in to it by OAuth.
 
 **What it writes.** Only under `~/.glyphh`: the files above and two small logs, `open-log.txt` (whether a page opened)
 and `ask-log.txt` (a prompt that could not be submitted). It edits no build, start-up, settings or instructions file.

@@ -2,6 +2,18 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 3.0.0 — 2026-12-01
+
+No host is built in. Ada Cloud, the service Glyphh ran, is shut down: the plugin reaches the Ada you run (for
+example your own rrotor), at addresses you set. A major version because nothing works until they are set.
+
+- `.mcp.json`: the `glyphh-cloud` connector's address is `${GLYPHH_MCP_URL}`, expanded by Claude Code from the
+  environment. Unset, the connector is not loaded.
+- The account mod: the server's address is `GLYPHH_SERVER_URL` and nothing else (`DEFAULT_SERVER` is removed).
+  Unset, `/glyphh` and sign-in say how to set it and make no call.
+- The `ada` and `glyphh-cli` skills name no Glyphh host: they tell Claude that the user sets `GLYPHH_ADA_URL` (or
+  runs `glyphh login --url ...`, SDK 5.0), and never to guess an address.
+
 ## 2.0.0 — 2026-11-24
 
 Glyphh is one thing: Ada. The plugin is now your Glyphh account and sign-in, the Ada skill, the glyphh command's

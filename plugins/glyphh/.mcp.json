@@ -2,7 +2,7 @@
   "mcpServers": {
     "glyphh-cloud": {
       "type": "http",
-      "url": "https://api.glyphh.ai/mcp"
+      "url": "${GLYPHH_MCP_URL}"
     }
   }
 }

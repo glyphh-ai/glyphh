@@ -3,7 +3,7 @@
 import type { CommandRunInput, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { HOME } from './fake-host'
+import { HOME, SERVER } from './fake-host'
 import { fakeServer } from './fake-server'
 
 const SURFACES = ['terminal', 'desktop'] as const
@@ -12,7 +12,8 @@ function world(on: On, surface: 'terminal' | 'desktop') {
   const server = fakeServer()
   const files = new Map<string, string>()
   const opened: string[] = []
-  mock.env(on, surface === 'terminal' ? { HOME, TERM_PROGRAM: 'ghostty' } : { HOME })
+  const set = { HOME, GLYPHH_SERVER_URL: SERVER } // the server's address comes from the environment alone
+  mock.env(on, surface === 'terminal' ? { ...set, TERM_PROGRAM: 'ghostty' } : set)
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('tool.register', (_$, e) => ({ value: { tool: `mcp__glyphh__${e.name}` } }))

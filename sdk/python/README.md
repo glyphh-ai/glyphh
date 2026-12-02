@@ -1,7 +1,7 @@
 # glyphh
 
-Ada for Python: your models in Ada Cloud, `https://ada.glyphh.ai`, called with an API key. Python 3.9 or later, no
-dependencies.
+Ada for Python: your models in Ada, wherever you run it (for example your own
+[rrotor](https://github.com/glyphh-ai/rrotor)), called with an API key. Python 3.9 or later, no dependencies.
 
 ```bash
 pip install glyphh
@@ -10,7 +10,8 @@ pip install glyphh
 ```python
 from glyphh import Ada, LimitError
 
-ada = Ada()                     # GLYPHH_API_KEY from the environment; or Ada(key="glyphh_ak_...")
+ada = Ada()                     # GLYPHH_ADA_URL and GLYPHH_API_KEY from the environment
+# or: Ada(url="https://ada.example.com", key="glyphh_ak_...")
 
 d = ada.decide("tickets", {"ticket": {"what": {"plan": "pro", "text": "charged twice"}}})
 if d.ask:                       # a person should decide: d.outcome is the best guess, for them to see
@@ -22,24 +23,36 @@ tickets = ada.model("tickets")
 tickets.record({"ticket": {...}}, "refund")                     # a confirmed outcome: the next case learns from it
 ```
 
-The key is made on the platform's API Keys page (https://platform.glyphh.ai), or by Claude through the Glyphh
-connector; it acts in your org, with the clearance it was made with. `GLYPHH_ADA_URL` moves the address (a local
-server under test). With no key given or set, `Ada()` uses the key `glyphh login` keeps for this machine (below).
+**Where Ada answers is yours to set: no address is built in.** Ada Cloud, the service Glyphh ran, is shut down;
+you point the SDK at where your Ada runs. The address is, in this order:
+
+1. the `url=` argument: `Ada(url="https://ada.example.com")`;
+2. the `GLYPHH_ADA_URL` environment variable;
+3. the address `glyphh login --url https://ada.example.com` kept for this machine beside the key (below).
+
+With none of them, `Ada()` raises `AdaError` with code `E_CONFIG`, and its message says these three ways; it never
+falls back to a default.
+
+The key is made where your Ada runs; it acts in your org, with the clearance it was made with. With no key given or
+set (`key=`, then `GLYPHH_API_KEY`), `Ada()` uses the key `glyphh login` keeps for this machine.
 
 ## The glyphh command
 
-The package installs `glyphh` (also `python -m glyphh`): Ada Cloud from a terminal, for you, your scripts and CI,
-and agents with a shell such as Claude Code.
+The package installs `glyphh` (also `python -m glyphh`): Ada from a terminal, for you, your scripts and CI, and
+agents with a shell such as Claude Code.
 
 ```bash
 pipx install glyphh             # or: uv tool install glyphh, pip install glyphh
-glyphh login                    # paste an API key: checked against Ada, then kept in ~/.glyphh/credentials.json
-glyphh whoami                   # which key, from where, and the org's plan
+glyphh login --url https://ada.example.com   # paste an API key: checked against that Ada, then both are kept
+glyphh whoami                   # which key, from where, Ada's address, and the org's plan
 ```
 
-The key is the same API key the SDK takes. `glyphh login` keeps it 0600 for this machine (`--key-stdin` reads it
-from a pipe); `GLYPHH_API_KEY`, when set, wins over it, which is the way for CI. `glyphh logout` forgets it here; the
-key stays live until you revoke it on the API Keys page.
+The key is the same API key the SDK takes. `glyphh login` keeps it, and the address beside it, 0600 for this machine
+in `~/.glyphh/credentials.json` (`--key-stdin` reads the key from a pipe). The address login uses is `--url`, else
+`GLYPHH_ADA_URL`, else the one already kept, else it asks for it at the prompt. Every later command uses the same
+rule as the SDK: `GLYPHH_ADA_URL` when set, else the kept address; with neither, it refuses with `E_CONFIG` and says
+how to set one. `GLYPHH_API_KEY`, when set, wins over the kept key, which is the way for CI (with `GLYPHH_ADA_URL`).
+`glyphh logout` forgets both here; the key stays live until you revoke it where your Ada runs.
 
 From nothing to a decision:
 
@@ -150,8 +163,11 @@ go through `POST /v1/runs` and answer a `Result` (`run_id`, `status`, `data`, ..
 once, so a decision never waits for input: it says `ask`.
 
 The API and its answers' shapes are in [`contract/contract.json`](https://github.com/glyphh-ai/glyphh/tree/main/contract).
-Pin `glyphh>=4`: versions up to 2.6.7 are a different, older library, and 3.x also carried what Glyphh no longer
-is (4.0 is Ada alone: see the [changelog](https://github.com/glyphh-ai/glyphh/blob/main/sdk/CHANGELOG.md)).
+Pin `glyphh>=5`: versions up to 2.6.7 are a different, older library, 3.x also carried what Glyphh no longer is
+(4.0 is Ada alone), and 3.2 to 4.0 called Glyphh's own Ada Cloud when no address was set. **5.0 is a breaking
+change**: `DEFAULT_URL` is gone and there is no default address, so code that relied on it must set `GLYPHH_ADA_URL`,
+pass `url=`, or run `glyphh login --url ...` (see the
+[changelog](https://github.com/glyphh-ai/glyphh/blob/main/sdk/CHANGELOG.md)).
 
 ## License
 

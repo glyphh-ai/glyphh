@@ -6,7 +6,8 @@ import { glyphhPath, readJson } from './home'
 import type { Host } from './host'
 import { count } from './shape'
 
-export const DEFAULT_SERVER = 'https://api.glyphh.ai'
+/** The environment's name for where the account server answers. No address is built in. */
+export const SERVER_ENV = 'GLYPHH_SERVER_URL'
 
 export class ApiError extends Error {
   constructor(
@@ -22,9 +23,18 @@ export class ApiError extends Error {
 
 export type Install = { install_id: string; token: string }
 
+/** Where the account server answers: GLYPHH_SERVER_URL, and nothing else. Unset, a refusal that says how to set it. */
 export async function serverUrl(gh: Host): Promise<string> {
-  const set = await gh.env.server().catch(() => undefined)
-  return (set?.trim() || DEFAULT_SERVER).replace(/\/+$/, '')
+  const set = (await gh.env.server().catch(() => undefined))?.trim().replace(/\/+$/, '')
+  if (!set) {
+    throw new ApiError(
+      'E_CONFIG',
+      `No server address is set, and none is built in: set ${SERVER_ENV} to where your Glyphh server runs (for example your rrotor), then restart Claude.`,
+      0,
+    )
+  }
+  if (!/^https?:\/\//.test(set)) throw new ApiError('E_CONFIG', `${SERVER_ENV} must start with http:// or https://: "${set}".`, 0)
+  return set
 }
 
 export async function readInstall(gh: Host): Promise<Install | undefined> {

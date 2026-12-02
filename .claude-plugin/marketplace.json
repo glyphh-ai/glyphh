@@ -9,8 +9,8 @@
     {
       "name": "glyphh",
       "source": "./plugins/glyphh",
-      "description": "Glyphh for Claude: your Glyphh account and sign-in, the Ada skill that builds, loads, tunes and asks typed models in Ada Cloud through the Glyphh connector, the glyphh command, and the file ledger. Ada is in every plan.",
-      "version": "2.0.0"
+      "description": "Glyphh for Claude: your Glyphh account and sign-in, the Ada skill that builds, loads, tunes and asks typed models in the Ada you run (its address set by you) through the Glyphh connector, the glyphh command, and the file ledger.",
+      "version": "3.0.0"
     },
     {
       "name": "resume-screener",

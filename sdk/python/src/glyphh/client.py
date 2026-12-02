@@ -1,5 +1,6 @@
-"""The client: Ada Cloud at https://ada.glyphh.ai and an API key; every call is one request to Ada's API (a job-backed
-call, one request and then its job's progress)."""
+"""The client: Ada, where you run it (for example your rrotor), and an API key; every call is one request to Ada's API
+(a job-backed call, one request and then its job's progress). No address is built in: it comes from `url=`, else
+GLYPHH_ADA_URL, else the address `glyphh login --url ...` kept beside the key."""
 
 from __future__ import annotations
 
@@ -26,10 +27,10 @@ from .errors import (
     JobFailedError,
     error,
 )
-from .credentials import read_key
+from .credentials import read_key, read_url
 
-#: Where Ada answers. GLYPHH_ADA_URL moves it, e.g. to a local server under test.
-DEFAULT_URL = "https://ada.glyphh.ai"
+#: The environment's name for where Ada answers.
+URL_ENV = "GLYPHH_ADA_URL"
 #: The contract (contract/contract.json) this SDK speaks. A server that speaks a newer one (its Glyphh-Contract
 #: header, or /v1/ada's `contract`) is refused with ClientTooOldError, asking for the SDK to be upgraded.
 SUPPORTED_CONTRACT = 5
@@ -370,7 +371,7 @@ def _too_old(contract: Any) -> Optional[ClientTooOldError]:
         return None
     return ClientTooOldError(
         "E_CLIENT_TOO_OLD",
-        f"Ada Cloud speaks contract {n}; this glyphh SDK speaks contract {SUPPORTED_CONTRACT}. Upgrade it: "
+        f"Ada speaks contract {n}; this glyphh SDK speaks contract {SUPPORTED_CONTRACT}. Upgrade it: "
         "pip install -U glyphh.",
         0,
         {"contract": n, "supported": SUPPORTED_CONTRACT},
@@ -574,13 +575,33 @@ def _drop_none(**values: Any) -> Dict[str, Any]:
     return {k: v for k, v in values.items() if v is not None}
 
 
-class Ada:
-    """Ada Cloud, for one API key.
+def ada_url(url: Optional[str] = None) -> str:
+    """Where Ada answers, with no address built in: `url` when given, else GLYPHH_ADA_URL, else the address
+    `glyphh login --url ...` kept beside the key. With none of them, an `AdaError` (E_CONFIG) that says how to set
+    it."""
+    found = (url or os.environ.get(URL_ENV) or read_url() or "").strip().rstrip("/")
+    if not found:
+        raise AdaError(
+            "E_CONFIG",
+            "Where Ada answers is not set, and no address is built in: set GLYPHH_ADA_URL, pass url= to Ada(), or "
+            "keep it for this machine with `glyphh login --url https://...` (the address of where your Ada runs, "
+            "for example your rrotor).",
+        )
+    if not found.startswith(("http://", "https://")):
+        raise AdaError("E_CONFIG", f"Ada's address must start with http:// or https://: {found!r}.")
+    return found
 
-        ada = Ada()                                    # GLYPHH_API_KEY from the environment; https://ada.glyphh.ai
+
+class Ada:
+    """Ada, where you run it, for one API key.
+
+        ada = Ada()                                    # GLYPHH_ADA_URL and GLYPHH_API_KEY from the environment
+        ada = Ada("https://ada.example.com", key)      # or given
         d = ada.decide("tickets", {"ticket": {...}})
         if d.ask: send_to_a_person(d)                  # d.outcome is the best guess, for them to see
         else: act(d.outcome)
+
+    The address is `url`, else GLYPHH_ADA_URL, else the one `glyphh login --url ...` kept; with none, E_CONFIG.
 
     Calls safe to send again (reads, and writes, which carry an Idempotency-Key) are retried while Ada is unreachable
     for a moment, with backoff (Retry-After honoured), for up to `retry_deadline` seconds (0: never).
@@ -598,16 +619,15 @@ class Ada:
         transport: Optional[Transport] = None,
         retry_deadline: float = RETRY_DEADLINE,
     ) -> None:
-        found = url or os.environ.get("GLYPHH_ADA_URL") or DEFAULT_URL
-        self.url = found.rstrip("/")
+        self.url = ada_url(url)
         self.key = key or os.environ.get("GLYPHH_API_KEY") or ""
         if not self.key:  # the key `glyphh login` kept for this machine
             self.key = read_key() or ""
         if not self.key:
             raise AdaError(
                 "E_CONFIG",
-                "An API key is needed: set GLYPHH_API_KEY, or keep one for this machine with `glyphh login` (make one "
-                "on the platform's API Keys page, or ask Claude through the Glyphh connector).",
+                "An API key is needed: set GLYPHH_API_KEY, or keep one for this machine with `glyphh login` (the key "
+                "is made where your Ada runs).",
             )
         self._send = transport or _urllib
         self.retry_deadline = retry_deadline

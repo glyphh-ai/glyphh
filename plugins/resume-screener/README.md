@@ -29,8 +29,11 @@ applications and on cases made for the purpose. Read [docs/checks.md](docs/check
 
 You also need:
 
-- an Ada Cloud account, and the Glyphh connector in Claude (its `ada_*` tools). Without the connector the skill
-  uses the `glyphh` SDK instead (`pip install glyphh`, then `glyphh login`);
+- your own Ada, wherever you run it (for example your [rrotor](https://github.com/glyphh-ai/rrotor)): Ada Cloud,
+  the service Glyphh ran, is shut down, and nothing here has a host built in. The skill reaches it through the
+  Glyphh connector in Claude (its `ada_*` tools); without the connector it uses the `glyphh` SDK instead
+  (`pip install glyphh`, 5 or later, then `glyphh login --url <where your Ada answers>`, or set `GLYPHH_ADA_URL`
+  and `GLYPHH_API_KEY`). With no address set, the scripts stop and say how to set it;
 - Python 3.11 or later with `pypdf` (`pip install pypdf`).
 
 ## Set up your models
@@ -39,7 +42,7 @@ Ask Claude to "set up the Resume Screener", or run it yourself:
 
 ```
 pip install glyphh pypdf
-glyphh login
+glyphh login --url https://ada.example.com     # where your Ada answers; or set GLYPHH_ADA_URL and GLYPHH_API_KEY
 python plugins/resume-screener/skills/screen-application/scripts/seed.py
 ```
 

@@ -1,6 +1,7 @@
 """The Resume Screener end to end through the Glyphh SDK (pip install glyphh pypdf), for when the connector's tools
-are not there: the same steps in the same order (screener/steps.py), with Ada asked from here. The key is your
-own: `glyphh login`, or GLYPHH_API_KEY.
+are not there: the same steps in the same order (screener/steps.py), with Ada asked from here. The address and the
+key are your own, and no address is built in: `glyphh login --url <where your Ada answers>` (glyphh 5 or later), or
+GLYPHH_ADA_URL and GLYPHH_API_KEY. With either missing, it stops and says how to set it.
 
     python run.py --eml application.eml [--role "Backend Engineer"] [--keep]
     python run.py --email email.txt --file resume.pdf --file cover_letter.docx
@@ -51,8 +52,12 @@ def main() -> None:
     parser.add_argument("--prefix", default=steps.PREFIX, help="what your models' names begin with")
     parser.add_argument("--stdin", action="store_true")
     args = parser.parse_args()
-    from glyphh import Ada
+    from glyphh import Ada, AdaError
 
+    try:
+        ada = Ada()  # GLYPHH_ADA_URL, else the address glyphh login kept: nothing is built in
+    except AdaError as err:
+        sys.exit(err.message)
     signals = json.loads(Path(args.greenhouse).read_text()) if args.greenhouse else None
     if args.stdin:
         asked = json.loads(sys.stdin.read())
@@ -63,7 +68,7 @@ def main() -> None:
     else:
         words = Path(args.email).read_text(errors="replace") if args.email else ""
         got = mail.pasted(words, [(Path(f).name, Path(f).read_bytes()) for f in args.file])
-    print(json.dumps(screen(Ada(), got, args.role, signals, args.keep, args.prefix), indent=1))
+    print(json.dumps(screen(ada, got, args.role, signals, args.keep, args.prefix), indent=1))
 
 
 if __name__ == "__main__":

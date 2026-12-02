@@ -2,6 +2,35 @@
 
 Both packages carry one version; a tag `sdk-v<version>` publishes both.
 
+## 5.0.0 — 2026-12-01
+
+No host is built in. Ada Cloud, the service Glyphh ran, is shut down: Ada is hosted by whoever runs it (for example
+on their own [rrotor](https://github.com/glyphh-ai/rrotor), which answers the same Ada API), so where Ada answers
+comes only from configuration. A major version because a default is gone; every call and answer is as in 4.0.
+Contract 5 still.
+
+Breaking:
+
+- `DEFAULT_URL` is removed from both packages (`glyphh.DEFAULT_URL`, `glyphh.client.DEFAULT_URL`, the TypeScript
+  export), and nothing takes its place.
+- The address is, in order: the argument (`Ada(url=...)`, `new Ada({ url })`); the `GLYPHH_ADA_URL` environment
+  variable; and, in Python, the address kept beside the key in `~/.glyphh/credentials.json`. With none of them,
+  constructing the client fails with `AdaError`, code `E_CONFIG`, whose message says how to set it. Code that set
+  neither and reached Glyphh's host by default now gets that error: set `GLYPHH_ADA_URL` or pass the address.
+- An address that does not start with `http://` or `https://` is refused the same way.
+
+Added:
+
+- `glyphh login --url URL` keeps the address beside the key (`{"api_key", "url"}`, still 0600), after checking the
+  key against that Ada. Without `--url` it uses `GLYPHH_ADA_URL`, else the address already kept, else asks for it at
+  the prompt (with `--key-stdin` it refuses instead: stdin is the key's). `glyphh whoami` and `login` print the
+  address as `url`; `glyphh logout` forgets it with the key. Every other command uses the rule above. A key kept by
+  an older `glyphh login` has no address beside it: run `glyphh login --url ...` again, or set `GLYPHH_ADA_URL`.
+- Python: `glyphh.client.ada_url(url=None)` and `glyphh.credentials.read_url()`; `save_key(key, url=...)`.
+  TypeScript: `adaUrl(url?)`. The TypeScript package keeps no credentials, so its order is `url`, then
+  `GLYPHH_ADA_URL`.
+- The help text, messages and READMEs no longer name a Glyphh host.
+
 ## 4.0.0 — 2026-11-24
 
 Glyphh is one thing: Ada. Both packages are now the Ada Cloud client alone (and, in Python, the `glyphh` command for

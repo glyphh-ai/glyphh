@@ -16,8 +16,10 @@ anything.
 ## What you need
 
 - The Glyphh connector's `ada_*` tools. If they are not there, use `scripts/run.py` instead (it asks Ada through
-  the Glyphh SDK with the person's own key: `pip install glyphh pypdf`, then `glyphh login`), and tell the person
-  that is what you did.
+  the Glyphh SDK with the person's own key, at the person's own Ada: `pip install glyphh pypdf`, then
+  `glyphh login --url <where their Ada answers>`), and tell the person that is what you did. No address is built
+  in: when a script stops and says `GLYPHH_ADA_URL` is not set, ask the person where their Ada runs (for example
+  their rrotor); never guess an address.
 - Python 3.11 or later with `pypdf` (`pip install pypdf`) to read PDF files.
 - The scripts are in this skill's folder: `${CLAUDE_PLUGIN_ROOT}/skills/screen-application/scripts`.
 
@@ -28,7 +30,7 @@ Call `ada_models`. The screener's six models are named `screener-fit`, `screener
 
 ```
 pip install glyphh pypdf
-glyphh login          # once; or set GLYPHH_API_KEY
+glyphh login --url <where your Ada answers>   # once; or set GLYPHH_ADA_URL and GLYPHH_API_KEY
 python scripts/seed.py
 ```
 
