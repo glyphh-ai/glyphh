@@ -236,17 +236,83 @@
       }
     },
     {
-      "name": "the licence, Community",
+      "name": "the licence, none held",
+      "schema": "licence",
+      "request": { "method": "GET", "path": "/v1/licence" },
+      "response": { "status": 200, "body": { "state": "none", "licensed": false, "refused": [] } }
+    },
+    {
+      "name": "the licence, valid",
       "schema": "licence",
       "request": { "method": "GET", "path": "/v1/licence" },
       "response": {
         "status": 200,
-        "body": { "licence": { "tier": "free", "community": true, "license_id": null, "customer_id": null, "source": null, "issued_at": null, "expires_at": null, "state": "none", "days_left": null, "max_nodes": 1, "cluster_sync_enabled": false, "ha": false } }
+        "body": { "state": "valid", "licensed": true, "tier": "team", "license_id": "5b1e7c2a-9d4f-4e3b-8a6c-1f2e3d4c5b6a", "customer_id": "cus_123", "source": "env", "issued_at": "2026-12-01T00:00:00Z", "expires_at": "2027-01-01T00:00:00Z", "grace_until": "2027-01-15T00:00:00Z", "in_grace": false }
+      }
+    },
+    {
+      "name": "a program's connections",
+      "schema": "connections",
+      "request": { "method": "GET", "path": "/v1/connections?program=sales_sync" },
+      "response": {
+        "status": 200,
+        "body": {
+          "connections": [
+            { "program": "sales_sync", "name": "crm", "kind": "mcp", "tools": ["search_deals", "get_deal"], "mcp": "https://mcp.acme.com/mcp", "secret": "CONNECTION_CRM", "credential": true, "ready": true },
+            { "program": "sales_sync", "name": "mail", "kind": "app", "tools": ["send_email"], "app": "gmail", "licensed": false, "ready": false }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a connection tested",
+      "schema": "connection_test",
+      "request": { "method": "POST", "path": "/v1/programs/sales_sync/connections/crm/test", "body": {} },
+      "response": {
+        "status": 200,
+        "body": {
+          "program": "sales_sync",
+          "connection": "crm",
+          "kind": "mcp",
+          "scope": ["search_deals", "get_deal"],
+          "tools": [
+            { "name": "search_deals", "description": "Search deals by words", "inputSchema": { "type": "object" }, "in_scope": true },
+            { "name": "delete_deal", "description": "Delete a deal", "inputSchema": { "type": "object" }, "in_scope": false }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a hook queued",
+      "schema": "hook",
+      "request": { "method": "POST", "path": "/v1/hooks/sales_sync/start", "body": { "deal": "d-1042" } },
+      "response": { "status": 202, "body": { "event": "hook:evt-7", "program": "sales_sync", "function": "start", "queued": true } }
+    },
+    {
+      "name": "the dead letter",
+      "schema": "dead",
+      "request": { "method": "GET", "path": "/v1/dead?program=sales_sync" },
+      "response": {
+        "status": 200,
+        "body": {
+          "dead": [
+            { "id": 12, "event": "hook:evt-6", "kind": "hook", "subject": "sales_sync.start", "program": "sales_sync", "function": "start", "state": "dead", "attempts": 4, "run_id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "by": null, "depth": 0, "code": "E_CONNECTION", "reason": "The server answered 500.", "created_at": "2026-12-03T09:00:00+00:00", "updated_at": "2026-12-03T09:04:00+00:00" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a dead event replayed",
+      "schema": "dead_event",
+      "request": { "method": "POST", "path": "/v1/dead/12/replay", "body": {} },
+      "response": {
+        "status": 200,
+        "body": { "id": 12, "event": "hook:evt-6", "kind": "hook", "subject": "sales_sync.start", "program": "sales_sync", "function": "start", "state": "pending", "attempts": 0, "run_id": null, "by": null, "depth": 0, "code": null, "reason": null, "created_at": "2026-12-03T09:00:00+00:00", "updated_at": "2026-12-03T09:05:00+00:00" }
       }
     },
     {
       "name": "a licence key handed in",
-      "schema": "licence",
+      "schema": "licence_kept",
       "request": { "method": "PUT", "path": "/v1/licence", "body": "<a licence key>" },
       "response": {
         "status": 200,
@@ -297,6 +363,18 @@
       "schema": "error",
       "request": { "method": "PUT", "path": "/v1/licence", "body": "<a licence key>" },
       "response": { "status": 403, "body": { "error": { "code": "E_LOCAL_ONLY", "message": "A self runtime takes its link token, parts and licence from its environment, its image and Glyphh, not over the API." } } }
+    },
+    {
+      "name": "a managed connection with no licence",
+      "schema": "error",
+      "request": { "method": "POST", "path": "/v1/programs/sales_sync/connections/mail/test", "body": {} },
+      "response": { "status": 403, "body": { "error": { "code": "E_LICENSE_REQUIRED", "message": "The connection mail is Glyphh-managed (app gmail) needs a licence. A licence from Glyphh (glyphh.ai) unlocks it: set RROTOR_LICENCE (or GLYPHH_LICENSE_KEY), put the key in /data/licence.key, or link this rrotor to the Glyphh server, which sends the org's key. Or connect the tool's own MCP server instead, {\"mcp\": \"https://...\", \"tools\": [...]}, which needs none." } } }
+    },
+    {
+      "name": "a hook a function does not take",
+      "schema": "error",
+      "request": { "method": "POST", "path": "/v1/hooks/daily_sales/start", "body": {} },
+      "response": { "status": 404, "body": { "error": { "code": "E_HOOK_MISSING", "message": "daily_sales.start takes no hook: its on has no {hook: true}." } } }
     },
     {
       "name": "a secret set on a follower",

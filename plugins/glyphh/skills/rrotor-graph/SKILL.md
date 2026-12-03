@@ -1,6 +1,6 @@
 ---
 name: rrotor-graph
-description: Build data pipelines into rrotor's graph, its semantic layer (one knowledge graph of the organisation's data, with search), and build apps and answers on top of it. Use when the person wants to connect a data source to their rrotor (a CRM, a ticket system, a warehouse, files, any API), "build a pipeline", "load this into the graph", "make a knowledge graph" or "a semantic layer", to set a pipeline's API key or other secret, to search or explore what the graph holds, or to build a page, dashboard or answer from the organisation's data on rrotor, to keep rules in the graph and check a claim against them by proof (reason_check), or to see or pull what a pipeline wrote. Needs rrotor 0.4.0 or later, and 0.11.0 for reason_check, writes traced to their program and the access plan (the rrotor skill installs and updates it). Not for Ada models (the ada skill, or the rrotor skill for models on rrotor).
+description: Build data pipelines into rrotor's graph, its semantic layer (one knowledge graph of the organisation's data, with search), and build apps and answers on top of it. Use when the person wants to connect a data source to their rrotor (a CRM, a ticket system, a warehouse, files, any API), "build a pipeline", "load this into the graph", "make a knowledge graph" or "a semantic layer", to set a pipeline's API key or other secret, to search or explore what the graph holds, or to build a page, dashboard or answer from the organisation's data on rrotor, to keep rules in the graph and check a claim against them by proof (reason_check), or to see or pull what a pipeline wrote. Needs rrotor 0.4.0 or later, 0.11.0 for reason_check, writes traced to their program and the access plan, and 1.1.0 for a pipeline that reads a source through an MCP connection or runs on events (on, retry, hooks, calls) (the rrotor skill installs and updates it). Not for Ada models (the ada skill, or the rrotor skill for models on rrotor).
 ---
 
 # Pipelines and the graph
@@ -32,8 +32,9 @@ relations: a second pipeline that calls a company `account` where the first said
 ## 2. A pipeline
 
 A pipeline is an ordinary rrotor program (the rrotor-programs skill: `glyphh.json`, `program.py`, its tests, a
-commit, a deploy) whose manifest says `"graph": "write"`. There is no DAG engine: its steps are plain Python
-functions that one function calls in order.
+commit, a deploy) whose manifest says `"graph": "write"`. There is no DAG engine: within a program, its steps are
+plain Python functions that one function calls in order; between programs, a function runs another with `ctx.call`
+or runs itself on an event with `on` (below).
 
 Agree with the person, before writing: the source and how it is reached (its API host; the key or token it needs);
 which records become which node types, each one's key, title and text; which fields link records to each other;
@@ -123,6 +124,25 @@ def sync(ctx: Ctx, inputs: dict) -> Result:
 Deploy it (the rrotor skill: `rrotor.sh deploy <folder>` or `program_deploy`), set its secrets (below), call it once
 with `program_call` and read `graph_schema` again to see what it wrote, then leave it to its schedule
 (`schedules_list`).
+
+**A source behind an MCP server** (rrotor 1.1.0): the pipeline names it in `connections` and reads it with
+`ctx.connection(name).call(tool, arguments)`, made by rrotor itself, so a scheduled run needs no agent CLI. The
+organisation's own server is `{"mcp": "https://...", "tools": [...]}` (free; its token, when it needs one, the secret
+`CONNECTION_<NAME>`, set through the form); a Glyphh-managed one is `{"app": "<app>", "tools": [...]}` and needs a
+licence. List only the tools the pipeline reads with (`connection_test` shows what the server offers), and say it in
+the contract: `"consumes": ["connection:<name>"]` (the rrotor-programs skill).
+
+**Steps across programs** (rrotor 1.1.0): a pipeline that is several programs (a source, then a transform, then a
+graph writer) chains them by events or calls, not by schedules that hope to line up:
+
+- `"on": [{"completed": "crm_ingest.sync"}]` runs a function when that one ends `done`; `{"published":
+  "duck:<program>/<table>"}` when a dataset is published; `{"graph": "<type>"}` when nodes of a type are written;
+  `{"hook": true}` when an outside system posts to `/v1/hooks/<program>/<function>`. The function gets `inputs =
+  {"event": {...}}`. `"retry": {"max": 3, "backoff": "PT30S"}` runs a failed one again, then its event is dead letter
+  (`runs_dead`, `run_replay`: the rrotor skill).
+- `"calls": ["enrich.start"]` and `ctx.call("enrich", "start", inputs)` run another program's function as a step and
+  answer its data; the access plan must grant `call` (the rrotor skill).
+- A trigger that would loop (a function triggered by what it writes itself) is stopped, dead letter `E_CALL_CYCLE`.
 
 **A source that only Claude can reach** (a claude.ai connector with no API key): read it in this session and write
 it with `graph_upsert` directly (2,000 nodes and 10,000 edges a call). That loads it once; it does not keep it

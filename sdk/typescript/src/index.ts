@@ -1489,8 +1489,28 @@ export interface Cli {
   hosts: string[];
 }
 
-/** The licence key held and the limits that apply; none at all is Community (one node, no sync). */
+/**
+ * The licence a rrotor holds (`GET /v1/licence`), never the key. rrotor is complete without one: a licence adds only
+ * signing in through Glyphh, Glyphh-managed connections (`{"app": ...}`) and the catalogue review on Glyphh. `licensed`
+ * says whether it counts now (until 14 days past `expires_at`, `in_grace` then); with none held, `refused` names the
+ * sources rrotor found no good key in.
+ */
 export interface Licence {
+  state: "none" | "valid" | "expired" | "bad";
+  licensed: boolean;
+  tier?: string;
+  license_id?: string | null;
+  customer_id?: string | null;
+  source?: string | null;
+  issued_at?: string | null;
+  expires_at?: string | null;
+  grace_until?: string | null;
+  in_grace?: boolean;
+  refused?: Array<{ source: string; reason: string }>;
+}
+
+/** @deprecated A rrotor before 0.11.0's licence, with the limits it applied; what `setLicence` answers there. */
+export interface LegacyLicence {
   tier: "free" | "pro" | "team" | "enterprise";
   community: boolean;
   license_id: string | null;
@@ -1503,6 +1523,65 @@ export interface Licence {
   max_nodes: number | null;
   cluster_sync_enabled: boolean;
   ha: boolean;
+}
+
+/**
+ * One of a program's connections (glyphh.json's `connections`, rrotor 1.1.0): an outside tool server its functions
+ * call with `ctx.connection(name)`, the call made by rrotor, never from the sandbox. `kind` mcp: the org's own MCP
+ * server (`mcp`; `secret`, the program's secret `CONNECTION_<NAME>` sent as the whole Authorization header, optional;
+ * `credential`, whether it is set). `kind` app: a Glyphh-managed one (`app`, a Pipedream app slug; `licensed`: it
+ * needs a licence). `tools` is the scope. Never a secret's value.
+ */
+export interface Connection {
+  program: string;
+  name: string;
+  kind: "mcp" | "app";
+  tools: string[];
+  ready: boolean;
+  mcp?: string;
+  secret?: string;
+  credential?: boolean;
+  app?: string;
+  licensed?: boolean;
+}
+
+/** One `tools/list` of a connection's server: each tool with whether the program's scope allows it. */
+export interface ConnectionTest {
+  program: string;
+  connection: string;
+  kind: "mcp" | "app";
+  scope: string[];
+  tools: Array<{ name: string; description?: string; inputSchema?: Data; in_scope: boolean }>;
+}
+
+/** A hook posted: `queued` false when that event id was kept already (it runs once). */
+export interface HookQueued {
+  event: string;
+  program: string;
+  function: string;
+  queued: boolean;
+}
+
+/**
+ * A trigger's event whose runs failed past its function's `retry`, or that its chain refused (E_CALL_CYCLE,
+ * E_CALL_DEPTH): the dead letter. A replay answers it waiting in the queue again (`state` pending), attempts from 0.
+ */
+export interface DeadEvent {
+  id: number;
+  event: string;
+  kind: string;
+  subject: string | null;
+  program: string;
+  function: string;
+  state: string;
+  attempts: number;
+  run_id: string | null;
+  by: string | null;
+  depth: number;
+  code: string | null;
+  reason: string | null;
+  created_at: unknown;
+  updated_at: unknown;
 }
 
 export interface RuntimeOptions {
@@ -1758,12 +1837,12 @@ export class Runtime {
   }
 
   /** One request to rrotor's API; a read is sent again while rrotor is unreachable and the deadline allows. */
-  async request<T = unknown>(method: string, path: string, body?: unknown, raw?: string): Promise<T> {
+  async request<T = unknown>(method: string, path: string, body?: unknown, raw?: string, headers: Record<string, string> = {}): Promise<T> {
     const content = raw ?? (body === undefined ? undefined : JSON.stringify(body));
     const deadline = this.#clock.now() + this.retryDeadline;
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.#once<T>(method, path, content, raw === undefined);
+        return await this.#once<T>(method, path, content, raw === undefined, headers);
       } catch (e) {
         if (!(e instanceof AdaError) || !retryable(e, method === "GET")) throw e;
         const wait = e.retryAfter ?? Math.min(2, 0.25 * 2 ** attempt) * (0.5 + Math.random() / 2);
@@ -1773,8 +1852,8 @@ export class Runtime {
     }
   }
 
-  async #once<T>(method: string, path: string, content: string | undefined, json: boolean): Promise<T> {
-    const headers: Record<string, string> = { authorization: `Bearer ${await this.#tokenNow()}`, accept: "application/json" };
+  async #once<T>(method: string, path: string, content: string | undefined, json: boolean, extra: Record<string, string> = {}): Promise<T> {
+    const headers: Record<string, string> = { authorization: `Bearer ${await this.#tokenNow()}`, accept: "application/json", ...extra };
     if (content !== undefined) headers["content-type"] = json ? "application/json" : "text/plain";
     if (this.readYourWrites && this.#seq) headers[MIN_SEQ] = String(this.#seq);
     let answer: Awaited<ReturnType<Transport>>;
@@ -1800,13 +1879,22 @@ export class Runtime {
     return this.request("GET", "/v1/health");
   }
 
-  /** The licence key held and the limits that apply (Community with none). */
+  /**
+   * The licence held, never the key (`state` none, valid, expired or bad; `licensed`). rrotor works whole without one;
+   * a licence adds only signing in through Glyphh, Glyphh-managed connections and the catalogue review on Glyphh.
+   */
   async licence(): Promise<Licence> {
-    return (await this.request<{ licence: Licence }>("GET", "/v1/licence")).licence;
+    const got = await this.request<Licence & { licence?: Licence }>("GET", "/v1/licence");
+    return got.licence && typeof got.licence === "object" ? got.licence : got;
   }
 
-  /** Hand a licence key to a local rrotor (a self-hosted one: LocalOnlyError; a bad key: LicenceError). */
-  setLicence(key: string): Promise<{ licence: Licence; kept: boolean }> {
+  /**
+   * @deprecated A rrotor before 0.11.0's way to take a key over its API. rrotor 0.11.0 and later have no such route:
+   * rrotor 1.1.0 reads its key from RROTOR_LICENCE or GLYPHH_LICENSE_KEY, the file /data/licence.key (read again each
+   * minute, no restart) or /etc/rrotor/license.key, or the link to Glyphh's server. A self-hosted rrotor before 0.11.0:
+   * LocalOnlyError; a bad key: LicenceError.
+   */
+  setLicence(key: string): Promise<{ licence: LegacyLicence; kept: boolean }> {
     return this.request("PUT", "/v1/licence", undefined, key.trim());
   }
 
@@ -1921,5 +2009,47 @@ export class Runtime {
    */
   runCli(cli: string, args: Array<string | number> = [], options: { stdin?: string; files?: Record<string, unknown> } = {}): Promise<Run<CliOutput | null>> {
     return this.request("POST", `/v1/clis/${q(cli)}/run`, { args: args.map(String), ...drop(options) });
+  }
+
+  // connections (rrotor 1.1.0): the outside tool servers a program calls with ctx.connection
+
+  /** Each program's connections (or one program's): the kind, the server or app, the scope, whether it is ready. Never a secret. */
+  async connections(program?: string): Promise<Connection[]> {
+    const path = "/v1/connections" + (program === undefined ? "" : `?program=${q(program)}`);
+    return (await this.request<{ connections: Connection[] }>("GET", path)).connections;
+  }
+
+  /**
+   * One `tools/list` of a connection's server, each tool with `in_scope`: what the person picks the scope from. A
+   * Glyphh-managed one with no licence: RrotorError E_LICENSE_REQUIRED; a server that failed: E_CONNECTION.
+   */
+  testConnection(program: string, connection: string): Promise<ConnectionTest> {
+    return this.request("POST", `/v1/programs/${q(program)}/connections/${q(connection)}/test`, {});
+  }
+
+  // triggers (rrotor 1.1.0): hooks and the dead letter
+
+  /**
+   * Post a hook to a function whose `on` has `{"hook": true}`. The event id (1 to 200 characters) runs it at most once:
+   * sent again, `queued` is false. Its run gets `inputs = {event: {..., data}}`. A function that takes no hook:
+   * E_HOOK_MISSING; a full queue: E_QUEUE_FULL (keep the event and send it again after its Retry-After).
+   */
+  hook(program: string, fn: string, eventId: string, data: unknown = {}): Promise<HookQueued> {
+    if (typeof eventId !== "string" || eventId.length < 1 || eventId.length > 200) {
+      return Promise.reject(new RrotorError("E_HOOK", "A hook's event id is 1 to 200 characters."));
+    }
+    return this.request("POST", `/v1/hooks/${q(program)}/${q(fn)}`, data ?? {}, undefined, { "rrotor-event-id": eventId });
+  }
+
+  /** The triggers' dead letter, newest first: events whose runs failed past their retries, or that their chain refused. */
+  async dead(program?: string): Promise<DeadEvent[]> {
+    const path = "/v1/dead" + (program === undefined ? "" : `?program=${q(program)}`);
+    return (await this.request<{ dead: DeadEvent[] }>("GET", path)).dead;
+  }
+
+  /** A dead event run again from the queue as a fresh chain, attempts from 0: the admin's alone (else E_ADMIN). */
+  replay(event: number | DeadEvent): Promise<DeadEvent> {
+    const id = typeof event === "number" ? event : event.id;
+    return this.request("POST", `/v1/dead/${id}/replay`, {});
   }
 }

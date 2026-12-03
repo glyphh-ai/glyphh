@@ -356,8 +356,13 @@ class Cli:
 
 @dataclass(frozen=True)
 class Licence:
-    """The licence key the runtime holds and the limits that apply now. No key at all is Community (one node, no
-    sync); nothing a licence does refuses a run. `state`: live, grace, expired, bad or none."""
+    """The licence the runtime holds (`GET /v1/licence`), never the key. rrotor is complete without one: a licence
+    adds only signing in through Glyphh, Glyphh-managed connections (`{"app": ...}`) and the catalogue review on
+    Glyphh. `state`: none, valid, expired or bad; `licensed` whether it counts now (until 14 days past `expires_at`,
+    `in_grace` then); `refused` the sources rrotor found no good key in, with none held.
+
+    `community`, `days_left`, `max_nodes`, `cluster_sync_enabled` and `ha` are a rrotor before 0.11.0's (its limits);
+    rrotor 0.11.0 and later limit nothing and do not send them."""
 
     tier: str
     community: bool
@@ -372,10 +377,15 @@ class Licence:
     cluster_sync_enabled: bool
     ha: bool
     body: Dict[str, Any] = field(default_factory=dict, repr=False)
+    licensed: bool = False
+    grace_until: Optional[str] = None
+    in_grace: bool = False
+    refused: List[Dict[str, Any]] = field(default_factory=list)
 
     @classmethod
     def of(cls, body: Mapping[str, Any]) -> "Licence":
         days, nodes = body.get("days_left"), body.get("max_nodes")
+        state = str(body.get("state") or "")
         return cls(
             tier=str(body.get("tier") or ""),
             community=bool(body.get("community")),
@@ -384,11 +394,98 @@ class Licence:
             source=body.get("source"),
             issued_at=body.get("issued_at"),
             expires_at=body.get("expires_at"),
-            state=str(body.get("state") or ""),
+            state=state,
             days_left=None if days is None else int(days),
             max_nodes=None if nodes is None else int(nodes),
             cluster_sync_enabled=bool(body.get("cluster_sync_enabled")),
             ha=bool(body.get("ha")),
+            body=dict(body),
+            licensed=bool(body["licensed"]) if "licensed" in body else state in ("live", "grace"),
+            grace_until=body.get("grace_until"),
+            in_grace=bool(body.get("in_grace")),
+            refused=[dict(r) for r in body.get("refused") or []],
+        )
+
+
+@dataclass(frozen=True)
+class Connection:
+    """One of a program's connections (glyphh.json's `connections`, rrotor 1.1.0): an outside tool server its
+    functions call with `ctx.connection(name)`, the call made by rrotor, never from the sandbox. `kind` mcp: the org's
+    own MCP server (`mcp`, its URL; `secret`, the program's secret `CONNECTION_<NAME>` sent as the whole
+    Authorization header, optional; `credential`, whether it is set). `kind` app: a Glyphh-managed one (`app`, a
+    Pipedream app slug; `licensed`, whether a licence is held: it needs one). `tools` is the scope: nothing outside it
+    is called. Never a secret's value."""
+
+    program: str
+    name: str
+    kind: str
+    tools: List[str]
+    ready: bool
+    mcp: Optional[str] = None
+    secret: Optional[str] = None
+    credential: Optional[bool] = None
+    app: Optional[str] = None
+    licensed: Optional[bool] = None
+    body: Dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def of(cls, body: Mapping[str, Any]) -> "Connection":
+        return cls(
+            program=str(body["program"]),
+            name=str(body["name"]),
+            kind=str(body.get("kind") or ""),
+            tools=[str(t) for t in body.get("tools") or []],
+            ready=bool(body.get("ready")),
+            mcp=body.get("mcp"),
+            secret=body.get("secret"),
+            credential=None if "credential" not in body else bool(body["credential"]),
+            app=body.get("app"),
+            licensed=None if "licensed" not in body else bool(body["licensed"]),
+            body=dict(body),
+        )
+
+
+@dataclass(frozen=True)
+class DeadEvent:
+    """A trigger's event (a function's `on`: published, completed, graph or hook) whose runs failed past its
+    `retry`, or that its chain refused (E_CALL_CYCLE, E_CALL_DEPTH): the dead letter. A replay answers it again,
+    waiting in the queue (`state` pending) with its attempts from 0."""
+
+    id: int
+    event: str
+    kind: str
+    subject: Optional[str]
+    program: str
+    function: str
+    state: str
+    attempts: int
+    run_id: Optional[str]
+    by: Optional[str]
+    depth: int
+    code: Optional[str]
+    reason: Optional[str]
+    created_at: Any
+    updated_at: Any
+    body: Dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def of(cls, body: Mapping[str, Any]) -> "DeadEvent":
+        return cls(
+            id=int(body["id"]),
+            event=str(body["event"]),
+            kind=str(body.get("kind") or ""),
+            subject=_str(body.get("subject")),
+            program=str(body["program"]),
+            function=str(body["function"]),
+            state=str(body.get("state") or ""),
+            attempts=int(body.get("attempts") or 0),
+            run_id=_str(body.get("run_id")),
+            by=_str(body.get("by")),
+            depth=int(body.get("depth") or 0),
+            code=_str(body.get("code")),
+            reason=_str(body.get("reason")),
+            created_at=body.get("created_at"),
+            updated_at=body.get("updated_at"),
             body=dict(body),
         )
 
@@ -467,13 +564,21 @@ class Runtime:
 
     # the wire
 
-    def _call(self, method: str, path: str, body: Any = None, *, raw: Optional[bytes] = None) -> Any:
+    def _call(
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        *,
+        raw: Optional[bytes] = None,
+        headers: Optional[Mapping[str, str]] = None,
+    ) -> Any:
         safe = method == "GET"
         content = raw if raw is not None else (None if body is None else json.dumps(body).encode())
         deadline, attempt = _client._now() + self.retry_deadline, 0
         while True:
             try:
-                return self._once(method, path, content, json_body=raw is None)
+                return self._once(method, path, content, json_body=raw is None, extra=headers)
             except AdaError as err:
                 if not _retryable(err, safe):
                     raise
@@ -485,8 +590,15 @@ class Runtime:
                 _client._sleep(wait)
                 attempt += 1
 
-    def _once(self, method: str, path: str, content: Optional[bytes], json_body: bool = True) -> Any:
-        headers = {"authorization": f"Bearer {self.token}", "accept": "application/json"}
+    def _once(
+        self,
+        method: str,
+        path: str,
+        content: Optional[bytes],
+        json_body: bool = True,
+        extra: Optional[Mapping[str, str]] = None,
+    ) -> Any:
+        headers = {"authorization": f"Bearer {self.token}", "accept": "application/json", **(extra or {})}
         if content is not None:
             headers["content-type"] = "application/json" if json_body else "text/plain"
         if self.read_your_writes and self._seq:
@@ -516,12 +628,17 @@ class Runtime:
         return dict(self._call("GET", "/v1/health"))
 
     def licence(self) -> Licence:
-        """The licence key held and the limits that apply (Community with none)."""
-        return Licence.of(self._call("GET", "/v1/licence")["licence"])
+        """The licence held, never the key (`state` none, valid, expired or bad; `licensed`). rrotor works whole
+        without one; a licence adds only signing in through Glyphh, Glyphh-managed connections and the catalogue
+        review on Glyphh."""
+        got = self._call("GET", "/v1/licence")
+        return Licence.of(got["licence"] if isinstance(got.get("licence"), Mapping) else got)
 
     def set_licence(self, key: str) -> Dict[str, Any]:
-        """Hand a licence key to a local rrotor: {licence, kept} (`kept` False: a newer key is held). A self-hosted
-        rrotor reads its key from its environment: LocalOnlyError. A bad key: LicenceError."""
+        """Deprecated: a rrotor before 0.11.0's way to take a key over its API ({licence, kept}). rrotor 0.11.0 and
+        later have no such route: rrotor 1.1.0 reads its key from RROTOR_LICENCE or GLYPHH_LICENSE_KEY, the file
+        /data/licence.key (read again each minute, no restart) or /etc/rrotor/license.key, or the link to Glyphh's
+        server. A self-hosted rrotor before 0.11.0: LocalOnlyError. A bad key: LicenceError."""
         got = self._call("PUT", "/v1/licence", raw=key.strip().encode())
         return {"licence": Licence.of(got["licence"]), "kept": bool(got.get("kept"))}
 
@@ -660,3 +777,47 @@ class Runtime:
         if files is not None:
             body["files"] = dict(files)
         return Run.of(self._call("POST", f"/v1/clis/{_q(cli)}/run", body))
+
+    # connections (rrotor 1.1.0): the outside tool servers a program calls with ctx.connection
+
+    def connections(self, program: Optional[str] = None) -> List[Connection]:
+        """Each program's connections (or one program's), as its glyphh.json declares them: the kind, the server or
+        app, the tools it may call and whether what it needs is in place. Never a secret (MCP's connections_list)."""
+        path = "/v1/connections" + (f"?program={_q(program)}" if program is not None else "")
+        return [Connection.of(c) for c in self._call("GET", path)["connections"]]
+
+    def test_connection(self, program: str, connection: str) -> Dict[str, Any]:
+        """One `tools/list` of a connection's server: `{program, connection, kind, scope, tools}`, each tool with
+        `in_scope`, what the person picks the scope from (MCP's connection_test). A Glyphh-managed one with no
+        licence: RrotorError E_LICENSE_REQUIRED; a server that failed: E_CONNECTION."""
+        return dict(self._call("POST", f"/v1/programs/{_q(program)}/connections/{_q(connection)}/test", {}))
+
+    # triggers (rrotor 1.1.0): hooks and the dead letter
+
+    def hook(self, program: str, function: str, event_id: str, data: Any = None) -> Dict[str, Any]:
+        """Post a hook to a function whose `on` has `{"hook": true}`: `{event, program, function, queued}`. The
+        event id (1 to 200 characters) runs the function at most once: sent again, `queued` is False. Its run gets
+        `inputs = {"event": {..., "data": data}}`. A function that takes no hook: E_HOOK_MISSING; a full queue:
+        E_QUEUE_FULL (keep the event and send it again after its Retry-After)."""
+        if not isinstance(event_id, str) or not 1 <= len(event_id) <= 200:
+            raise RrotorError("E_HOOK", "A hook's event id is 1 to 200 characters.")
+        return dict(
+            self._call(
+                "POST",
+                f"/v1/hooks/{_q(program)}/{_q(function)}",
+                {} if data is None else data,
+                headers={"rrotor-event-id": event_id},
+            )
+        )
+
+    def dead(self, program: Optional[str] = None) -> List[DeadEvent]:
+        """The triggers' dead letter, newest first: events whose runs failed past their function's `retry`, or that
+        their chain refused (MCP's runs_dead)."""
+        path = "/v1/dead" + (f"?program={_q(program)}" if program is not None else "")
+        return [DeadEvent.of(e) for e in self._call("GET", path)["dead"]]
+
+    def replay(self, event: Union[int, DeadEvent]) -> DeadEvent:
+        """A dead event run again from the queue, as a fresh chain with its attempts from 0 (MCP's run_replay). The
+        admin's alone (the local token): else E_ADMIN; one not dead: E_EVENT_STATE."""
+        id = event.id if isinstance(event, DeadEvent) else int(event)
+        return DeadEvent.of(self._call("POST", f"/v1/dead/{id}/replay", {}))

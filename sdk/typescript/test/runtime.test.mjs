@@ -176,17 +176,55 @@ test("CLIs are listed and a command runs or waits for approval", async () => {
   assert.deepEqual(calls[2].body.files, { "notes.txt": "hi" });
 });
 
-test("the licence is read and a key handed in as the body", async () => {
-  const { rt, calls } = runtime([answered("the licence, Community"), answered("a licence key handed in")]);
-  assert.equal((await rt.licence()).community, true);
+test("the licence is read as rrotor 1.1.0 says it", async () => {
+  const { rt, calls } = runtime([answered("the licence, none held"), answered("the licence, valid")]);
+  const none = await rt.licence();
+  asked(calls[0], "the licence, none held");
+  assert.deepEqual([none.state, none.licensed, none.refused], ["none", false, []]);
+  const held = await rt.licence();
+  assert.deepEqual([held.state, held.licensed, held.tier, held.grace_until], ["valid", true, "team", "2027-01-15T00:00:00Z"]);
+});
+
+test("a key handed in as the body to a rrotor before 0.11.0", async () => {
+  const { rt, calls } = runtime([answered("a licence key handed in")]);
   const got = await rt.setLicence("  payload.signature\n");
-  assert.equal(calls[1].body, "payload.signature");
-  assert.equal(calls[1].headers["content-type"], "text/plain");
+  assert.equal(calls[0].body, "payload.signature");
+  assert.equal(calls[0].headers["content-type"], "text/plain");
   assert.equal(got.licence.tier, "pro");
   assert.equal(got.kept, true);
 });
 
+test("a program's connections are listed and tested", async () => {
+  const { rt, calls } = runtime([answered("a program's connections"), answered("a connection tested")]);
+  const [crm, mail] = await rt.connections("sales_sync");
+  asked(calls[0], "a program's connections");
+  assert.deepEqual([crm.kind, crm.secret, crm.credential, crm.ready], ["mcp", "CONNECTION_CRM", true, true]);
+  assert.deepEqual([mail.kind, mail.app, mail.licensed, mail.ready], ["app", "gmail", false, false]);
+  const tested = await rt.testConnection("sales_sync", "crm");
+  asked(calls[1], "a connection tested");
+  assert.deepEqual(tested.tools.map((t) => [t.name, t.in_scope]), [["search_deals", true], ["delete_deal", false]]);
+});
+
+test("a hook carries its event id, and the dead letter is read and replayed", async () => {
+  const { rt, calls } = runtime([answered("a hook queued"), answered("the dead letter"), answered("a dead event replayed")]);
+  const got = await rt.hook("sales_sync", "start", "evt-7", { deal: "d-1042" });
+  asked(calls[0], "a hook queued");
+  assert.equal(calls[0].headers["rrotor-event-id"], "evt-7");
+  assert.deepEqual(calls[0].body, { deal: "d-1042" });
+  assert.equal(got.queued, true);
+  const [dead] = await rt.dead("sales_sync");
+  asked(calls[1], "the dead letter");
+  assert.deepEqual([dead.id, dead.state, dead.attempts, dead.code], [12, "dead", 4, "E_CONNECTION"]);
+  const again = await rt.replay(dead);
+  asked(calls[2], "a dead event replayed");
+  assert.deepEqual([again.state, again.attempts], ["pending", 0]);
+  await assert.rejects(rt.hook("sales_sync", "start", ""), (e) => e instanceof RrotorError && e.code === "E_HOOK");
+  assert.equal(calls.length, 3);
+});
+
 for (const [name, error] of [
+  ["a managed connection with no licence", RrotorError],
+  ["a hook a function does not take", RrotorError],
   ["a wrong token", RrotorAuthError],
   ["a program that is not there", ProgramMissingError],
   ["arguments a CLI does not allow", CliDeniedError],

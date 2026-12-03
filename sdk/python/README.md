@@ -159,8 +159,21 @@ Pin `glyphh>=3`: versions up to 2.6.7 are a different, older library.
 `127.0.0.1:7777`; the glyphh plugin's `rrotor` skill installs it from Claude). It is not Ada Cloud and shares nothing
 with it but this package: it hosts your **programs** (a `glyphh.json` manifest and `program.py`, run in a sandbox,
 with a local secrets vault, cron schedules, a SQLite database and approvals) and your **CLIs** (a kind of program,
-`"kind": "cli"`, run one command at a time in the same sandbox). Glyphh only grants it a licence; with none it runs
-as Community.
+`"kind": "cli"`, run one command at a time in the same sandbox). rrotor is complete without a licence; one from
+Glyphh adds only signing in through Glyphh, Glyphh-managed connections and the catalogue review on Glyphh, and rrotor
+reads it from its own environment and files (`RROTOR_LICENCE`, `/data/licence.key`), not from this client.
+
+rrotor 1.1.0's connections (a program's outside tool servers, glyphh.json's `connections`, called with
+`ctx.connection(name)`), hooks (a function whose `on` has `{"hook": true}`) and the triggers' dead letter are here too:
+
+```python
+for c in rt.connections("sales_sync"):            # kind mcp or app, the tools in scope, whether it is ready
+    print(c.name, c.kind, c.tools, c.ready)
+rt.test_connection("sales_sync", "crm")["tools"]  # one tools/list, each tool with in_scope
+rt.hook("sales_sync", "start", "evt-7", {"deal": "d-1042"})   # runs once per event id
+for event in rt.dead("sales_sync"):               # failed past its retries
+    rt.replay(event)                              # the admin's alone
+```
 
 ```python
 from glyphh import Runtime
@@ -178,9 +191,9 @@ out = rt.run_cli("github", ["pr", "list"])        # out.exit_code, out.stdout, o
 
 | | |
 |---|---|
-| `Runtime` | `programs()`, `program(name)`, `deploy(path, commit=)` / `deploy(repo=, commit=, token=)` / `deploy(bundle=, commit=)`; `call(program, function, inputs, version=, clearance=)`, `resume(run_id, answer)`, `approve(run_id, approved=True)`, `cancel(run_id)`, `run(run_id)`, `log(run_id)`, `approvals()`; `secrets(program)`, `set_secret`, `delete_secret`; `schedules()`, `pause_schedule`, `resume_schedule`; `clis()`, `run_cli(cli, args, stdin=, files=)`; `licence()`, `set_licence(key)`, `health()` |
+| `Runtime` | `programs()`, `program(name)`, `deploy(path, commit=)` / `deploy(repo=, commit=, token=)` / `deploy(bundle=, commit=)`; `call(program, function, inputs, version=, clearance=)`, `resume(run_id, answer)`, `approve(run_id, approved=True)`, `cancel(run_id)`, `run(run_id)`, `log(run_id)`, `approvals()`; `secrets(program)`, `set_secret`, `delete_secret`; `schedules()`, `pause_schedule`, `resume_schedule`; `clis()`, `run_cli(cli, args, stdin=, files=)`; `connections(program=)`, `test_connection(program, connection)`; `hook(program, function, event_id, data=)`, `dead(program=)`, `replay(event)`; `licence()`, `health()`; `set_licence(key)` (deprecated: a rrotor before 0.11.0's) |
 | `Run` | `run_id`, `program`, `version`, `function`, `status`, `data`, `step`, `prompt`, `seconds`; `done`, `waiting`, `needs_approval`, `needs_input`, `failed`, `ended`; a CLI command's `exit_code`, `stdout`, `stderr`, `files` |
-| `Program`, `ProgramVersion`, `RunInfo`, `Approval`, `Secret` (`name`, `declared`, `set`: never a value), `Schedule`, `Cli`, `Licence` | The API's answers, typed (`body` keeps each one's JSON) |
+| `Program`, `ProgramVersion`, `RunInfo`, `Approval`, `Secret` (`name`, `declared`, `set`: never a value), `Schedule`, `Cli`, `Connection`, `DeadEvent`, `Licence` (`state`, `licensed`, `tier`, `expires_at`, `grace_until`, `in_grace`, `refused`) | The API's answers, typed (`body` keeps each one's JSON) |
 | `RrotorError` | An `AdaError` too; typed by code: `RrotorAuthError`, `RrotorForbiddenError`, `LocalOnlyError`, `ProgramMissingError`, `FunctionMissingError`, `RunMissingError`, `ScheduleMissingError`, `ManifestError`, `DeployError`, `InputsError`, `RunStateError`, `NotProgramError`, `NotCliError`, `CliDeniedError`, `NotHeadError`, `LicenceError`, `NotInPlanError`; `E_UNREACHABLE` when rrotor is not running |
 
 Reads are sent again while rrotor is unreachable for a moment; a write never is. A self-hosted rrotor is
