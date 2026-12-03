@@ -1,7 +1,7 @@
 {
   "name": "@glyphh-ai/glyphh",
-  "version": "5.0.0",
-  "description": "Ada for TypeScript and JavaScript: typed decisions from your own precedents, from Ada wherever you run it (for example your rrotor), with an API key.",
+  "version": "6.0.0",
+  "description": "Ada for TypeScript and JavaScript: typed decisions from your own precedents, from Ada Cloud (https://ada.glyphh.ai) with an API key; and a client for your local rrotor, the runtime that hosts your programs and CLIs.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -37,7 +37,7 @@
     "url": "git+https://github.com/glyphh-ai/glyphh.git",
     "directory": "sdk/typescript"
   },
-  "license": "Apache-2.0",
+  "license": "MIT",
   "publishConfig": {
     "access": "public"
   },
