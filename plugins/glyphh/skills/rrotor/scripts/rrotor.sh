@@ -16,7 +16,7 @@
 # {"ok": false, "error": ...}.
 set -eu
 
-PINNED_VERSION="0.11.0"                     # the rrotor release this plugin release was made against (CI holds it equal to hooks/glyphh/rrotor.ts)
+PINNED_VERSION="1.1.0"                    # the rrotor release this plugin release was made against (CI holds it equal to hooks/glyphh/rrotor.ts)
 IMAGE_REPO="ghcr.io/glyphh-ai/rrotor"
 NAME="glyphh-rrotor"
 VOLUME="glyphh-rrotor-data"

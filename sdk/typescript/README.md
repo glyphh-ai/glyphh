@@ -111,7 +111,11 @@ The API and its answers' shapes are in [`contract/contract.json`](https://github
 `127.0.0.1:7777`; the glyphh plugin's `rrotor` skill installs it from Claude). It is not Ada Cloud: it hosts your
 **programs** (a `glyphh.json` manifest and `program.py`, sandboxed, with a local secrets vault, cron schedules, a
 SQLite database and approvals) and your **CLIs** (a kind of program, `"kind": "cli"`, run one command at a time in
-the same sandbox). Glyphh only grants it a licence; with none it runs as Community.
+the same sandbox). rrotor is complete without a licence; one from Glyphh adds only signing in through Glyphh,
+Glyphh-managed connections and the catalogue review on Glyphh, and rrotor reads it from its own environment and files
+(`RROTOR_LICENCE`, `/data/licence.key`), not from this client. rrotor 1.1.0's connections (glyphh.json's
+`connections`, called with `ctx.connection(name)`), hooks (`on: [{hook: true}]`) and the triggers' dead letter are
+here too: `connections`, `testConnection`, `hook`, `dead` and `replay`.
 
 ```ts
 import { Runtime } from "@glyphh-ai/glyphh";
@@ -126,8 +130,8 @@ const out = await rt.runCli("github", ["pr", "list"]);   // out.data.exit_code, 
 
 | | |
 |---|---|
-| `Runtime` | `programs()`, `program(name)`, `deploy({ path, commit? } \| { repo, commit, token? } \| { bundle, commit })`; `call(program, fn, inputs, { version, clearance })`, `resume(runId, answer)`, `approve(runId, approved?)`, `cancel(runId)`, `run(runId)`, `log(runId)`, `approvals()`; `secrets(program)`, `setSecret`, `deleteSecret`; `schedules()`, `pauseSchedule`, `resumeSchedule`; `clis()`, `runCli(cli, args, { stdin, files })`; `licence()`, `setLicence(key)`, `health()` |
-| `Run`, `CliOutput`, `RunInfo`, `Program`, `ProgramVersion`, `Approval`, `Secret`, `Schedule`, `Cli`, `Licence` | The API's answers, typed |
+| `Runtime` | `programs()`, `program(name)`, `deploy({ path, commit? } \| { repo, commit, token? } \| { bundle, commit })`; `call(program, fn, inputs, { version, clearance })`, `resume(runId, answer)`, `approve(runId, approved?)`, `cancel(runId)`, `run(runId)`, `log(runId)`, `approvals()`; `secrets(program)`, `setSecret`, `deleteSecret`; `schedules()`, `pauseSchedule`, `resumeSchedule`; `clis()`, `runCli(cli, args, { stdin, files })`; `connections(program?)`, `testConnection(program, connection)`; `hook(program, fn, eventId, data?)`, `dead(program?)`, `replay(event)`; `licence()`, `health()`; `setLicence(key)` (deprecated: a rrotor before 0.11.0's) |
+| `Run`, `CliOutput`, `RunInfo`, `Program`, `ProgramVersion`, `Approval`, `Secret`, `Schedule`, `Cli`, `Connection`, `ConnectionTest`, `HookQueued`, `DeadEvent`, `Licence` (`LegacyLicence`: before 0.11.0) | The API's answers, typed |
 | `RrotorError` | An `AdaError` too; typed by code: `RrotorAuthError`, `RrotorForbiddenError`, `LocalOnlyError`, `ProgramMissingError`, `FunctionMissingError`, `RunMissingError`, `ScheduleMissingError`, `ManifestError`, `DeployError`, `InputsError`, `RunStateError`, `NotProgramError`, `NotCliError`, `CliDeniedError`, `NotHeadError`, `LicenceError`, `NotInPlanError`; `E_UNREACHABLE` when rrotor is not running |
 
 Reads are sent again while rrotor is unreachable for a moment; a write never is. A self-hosted rrotor is

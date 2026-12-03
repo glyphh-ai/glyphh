@@ -248,13 +248,50 @@ def test_clis_are_listed_and_a_command_runs_or_waits_for_approval():
     assert waiting.needs_approval and waiting.step == "cli" and fake.calls[-1][3]["files"] == {"notes.txt": "hi"}
 
 
-def test_the_licence_is_read_and_a_key_handed_in_as_the_body():
-    rt, fake = runtime(answered("the licence, Community"), answered("a licence key handed in"))
+def test_the_licence_is_read_as_rrotor_1_1_says_it():
+    rt, fake = runtime(answered("the licence, none held"), answered("the licence, valid"))
+    none = rt.licence()
+    asked(fake, "the licence, none held", 0)
+    assert (none.state, none.licensed, none.tier, none.refused) == ("none", False, "", [])
     held = rt.licence()
-    assert (held.tier, held.community, held.state, held.max_nodes) == ("free", True, "none", 1)
+    assert (held.state, held.licensed, held.tier, held.in_grace) == ("valid", True, "team", False)
+    assert held.grace_until == "2027-01-15T00:00:00Z" and held.license_id.startswith("5b1e")
+
+
+def test_a_key_handed_in_as_the_body_to_a_rrotor_before_0_11():
+    rt, fake = runtime(answered("a licence key handed in"))
     got = rt.set_licence("  payload.signature\n")
-    assert fake.calls[1][:2] == ("PUT", "/v1/licence") and fake.calls[1][3] == "payload.signature"
-    assert got["kept"] and got["licence"].tier == "pro" and got["licence"].cluster_sync_enabled
+    assert fake.calls[0][:2] == ("PUT", "/v1/licence") and fake.calls[0][3] == "payload.signature"
+    assert got["kept"] and got["licence"].tier == "pro" and got["licence"].cluster_sync_enabled and got["licence"].licensed
+
+
+def test_a_programs_connections_are_listed_and_tested():
+    rt, fake = runtime(answered("a program's connections"), answered("a connection tested"))
+    crm, mail = rt.connections("sales_sync")
+    asked(fake, "a program's connections", 0)
+    assert (crm.kind, crm.mcp, crm.secret, crm.credential, crm.ready) == ("mcp", "https://mcp.acme.com/mcp", "CONNECTION_CRM", True, True)
+    assert (mail.kind, mail.app, mail.licensed, mail.ready, mail.credential) == ("app", "gmail", False, False, None)
+    assert mail.tools == ["send_email"]
+    tested = rt.test_connection("sales_sync", "crm")
+    asked(fake, "a connection tested", 1)
+    assert tested["scope"] == ["search_deals", "get_deal"]
+    assert [(t["name"], t["in_scope"]) for t in tested["tools"]] == [("search_deals", True), ("delete_deal", False)]
+
+
+def test_a_hook_carries_its_event_id_and_the_dead_letter_is_read_and_replayed():
+    rt, fake = runtime(answered("a hook queued"), answered("the dead letter"), answered("a dead event replayed"))
+    got = rt.hook("sales_sync", "start", "evt-7", {"deal": "d-1042"})
+    asked(fake, "a hook queued", 0)
+    assert fake.calls[0][2]["rrotor-event-id"] == "evt-7" and got == {"event": "hook:evt-7", "program": "sales_sync", "function": "start", "queued": True}
+    (dead,) = rt.dead("sales_sync")
+    asked(fake, "the dead letter", 1)
+    assert (dead.id, dead.state, dead.attempts, dead.code) == (12, "dead", 4, "E_CONNECTION")
+    again = rt.replay(dead)
+    asked(fake, "a dead event replayed", 2)
+    assert (again.state, again.attempts, again.run_id) == ("pending", 0, None)
+    with pytest.raises(RrotorError) as caught:
+        rt.hook("sales_sync", "start", "")
+    assert caught.value.code == "E_HOOK" and len(fake.calls) == 3
 
 
 @pytest.mark.parametrize(
@@ -266,6 +303,8 @@ def test_the_licence_is_read_and_a_key_handed_in_as_the_body():
         ("a run that is not waiting", RunStateError),
         ("a schedule that is not there", ScheduleMissingError),
         ("a licence on a self-hosted rrotor", LocalOnlyError),
+        ("a managed connection with no licence", RrotorError),
+        ("a hook a function does not take", RrotorError),
         ("a secret set on a follower", NotHeadError),
     ],
 )

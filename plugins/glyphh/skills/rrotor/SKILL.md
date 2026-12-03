@@ -1,6 +1,6 @@
 ---
 name: rrotor
-description: Install, update, start and connect rrotor, the local Glyphh runtime that hosts the person's programs, CLIs and apps in a container on their machine, and drive it from Claude Code (deploy, call, approvals, secrets, schedules, CLIs and agents, publishing, reviews by the admin, revoking and purging a program, each program's DuckDB tables, the data catalog and the access plan, the rules every run is held to, and the Ada models rrotor keeps itself). Use when the person asks to install, set up or update rrotor or "the runtime", to run a program or a CLI locally in a sandbox, to schedule a program, to approve or reject a change waiting for review, to say who may read which data on their rrotor, to set the rules runs are held to, to make or ask an Ada model on their rrotor, or when rrotor's tools (programs_list, program_call, cli_run, app_publish, duck_query, ada_decide, ...) are missing, some of them are missing (an older rrotor: update it), or rrotor is not answering. Ada models in Ada Cloud are the ada skill's.
+description: Install, update, start and connect rrotor, the local Glyphh runtime that hosts the person's programs, CLIs and apps in a container on their machine, and drive it from Claude Code (deploy, call, approvals, secrets, schedules, triggers and hooks, the dead letter, CLIs and agents, connections to outside MCP servers, publishing, reviews by the admin, revoking and purging a program, each program's DuckDB tables, the data catalog, lineage and the access plan, the rules every run is held to, the licence, and the Ada models rrotor keeps itself). Use when the person asks to install, set up or update rrotor or "the runtime", to run a program or a CLI locally in a sandbox, to schedule a program or have it run on an event or a webhook, to connect a program to an MCP server or a Glyphh-managed app, to approve or reject a change waiting for review, to say who may read which data or call which program on their rrotor, to set the rules runs are held to, to see whether a licence is held, to make or ask an Ada model on their rrotor, or when rrotor's tools (programs_list, program_call, cli_run, app_publish, duck_query, ada_decide, connections_list, ...) are missing, some of them are missing (an older rrotor: update it), or rrotor is not answering. Ada models in Ada Cloud are the ada skill's.
 ---
 
 # rrotor, the local runtime
@@ -31,8 +31,10 @@ It also keeps:
 - **Rules every run is held to**, checked by proof when a run ends, outside the program.
 
 How to write a program, a CLI or an applet is the `rrotor-programs` skill. rrotor is open source (Apache-2.0) and
-has no licence key, tiers or node limits. Glyphh's server is optional: linked, it vouches for sign-ins and carries
-apps to the organisation's catalogue. Nothing of a run goes through Glyphh.
+complete without a licence: no tiers, no node limits, nothing gated but what needs Glyphh's own services (the
+licence, below). Glyphh's server is optional: linked, it vouches for sign-ins, carries apps to the organisation's
+catalogue and sends the organisation's licence key. Nothing of a run goes through Glyphh, but a call of a
+Glyphh-managed connection.
 
 ## Install and connect
 
@@ -94,7 +96,8 @@ model) and the token: only when the person asks for exactly that.
 **Updating.** Each plugin release pins the rrotor release it was made against; a rrotor behind it lacks what the
 newer plugin and skills expect (a rrotor before 0.2.0 has no `app_publish`, before 0.3.0 no React pages, documents,
 diagrams or images, before 0.4.0 no graph and no secrets form, before 0.11.0 no reviews, applets, DuckDB, data
-catalog, access plan, rules, `reason_check`, Ada models or agent sessions). When the person asks to update rrotor,
+catalog, access plan, rules, `reason_check`, Ada models or agent sessions, before 1.1.0 no connections, calls between
+programs, triggers, hooks, retries and the dead letter, contracts, publication, lineage or licence). When the person asks to update rrotor,
 when `status` says `update_available`, or when a tool this skill names is missing from `mcp__rrotor__*` while others
 are there:
 
@@ -114,7 +117,7 @@ Once connected, rrotor's tools are `mcp__rrotor__*`:
 
 | Tool | Does |
 |---|---|
-| `programs_list` | Programs, CLIs and apps: their versions, the active one, functions (with each one's `ui` page), and `state` (`active`, `pending`: waiting for the admin, `revoked`, `inactive`) |
+| `programs_list {classification?, consumes?, produces?, q?}` | Programs, CLIs and apps: their versions, the active one, functions (with each one's `ui` page), `contract`, and `state` (`active`, `pending`: waiting for the admin, `revoked`, `inactive`); narrowed by a contract's classification, a dataset it consumes or produces (`connection:crm` too), or words |
 | `program_deploy {repo, commit, token?}` | A commit of a GitHub repo (`owner/name`, the full 40-character SHA) as the next version; where deploys are reviewed, `state: pending` with its `review` request |
 | `program_call {program, function?, inputs?, version?, clearance?}` | Opens a run; the first Result: `done` (data), `needs_input`, `needs_approval` (step, prompt), `failed` (step, reason) |
 | `program_continue {run_id, answer}` | Answers a waiting run: `{"approved": true}` or `false` for an approval, the value for an input |
@@ -128,13 +131,17 @@ Once connected, rrotor's tools are `mcp__rrotor__*`:
 | `secrets_form {program}` | Shows the person a form to set the program's secrets themselves: what they type goes to rrotor's vault, never into the chat |
 | `secrets_list {program}`, `secret_set {program, name, value}`, `secret_delete` | A program's secrets: names back, never a value |
 | `schedules_list`, `schedule_pause`, `schedule_resume` `{program, name}` | The schedules rrotor fires itself: next fire, last run, skips, paused or not |
+| `runs_dead {program?}`, `run_replay {id}` | The triggers' dead letter (events whose runs failed past their `retry`, or that their chain refused), newest first; one run again as a fresh chain, the admin's alone (below) |
+| `connections_list {program?}`, `connection_test {program, connection}` | Each program's connections (the kind, the server or app, the tools in scope, whether its credential or licence is in place; never a secret); one `tools/list` of a connection's server, each tool with `in_scope` (below) |
+| `license_show` | The licence held: `none`, `valid`, `expired` or `bad`, with `licensed`, its tier and expiry; never the key (below) |
 | `clis_list`, `cli_run {cli, args, stdin?, files?}` | The CLIs (`builtin`, `signed_in` for the caller, `agent`); one command: exit code, stdout, stderr and the files it made, or `needs_approval` |
 | `cli_login {cli}` | Signs a CLI in from the person's phone, into their own HOME on the rrotor (each signed-in person signs in as themselves) |
 | `agent_start {cli, prompt, files?}`, `agent_prompt {run_id, prompt}`, `agent_stop {run_id}` | A session with an agent CLI over the Agent Client Protocol, only where the owner set `RROTOR_AGENT_SESSIONS=on` (else `E_AGENT_SESSIONS`: a program runs the agent with `ctx.agent`) |
 | `graph_schema`, `graph_search`, `graph_node`, `graph_nodes`, `graph_neighbours`, `graph_upsert`, `graph_delete`, `reason_check` | The graph, rrotor's semantic layer, and claims checked against rules by proof (the `rrotor-graph` skill) |
 | `duck_tables {program}`, `duck_query {program, sql, params?, limit?, use?}` | A program's DuckDB tables, read as the access plan grants them: one `SELECT`, never a write |
-| `catalog_list {kind?, owner?, tag?, query?}`, `catalog_show {dataset}`, `catalog_describe {dataset, description?, tags?, classification?, owner?}` | The data catalog: every dataset here, and what an operator says of one |
-| `access_show {version?}`, `access_set {grants?, defaults?}`, `access_check {principal, action, dataset, at?, clearance?, roles?}` | The access plan: read it, write a new version, ask what it would decide with nothing touched |
+| `catalog_list {kind?, owner?, tag?, query?}`, `catalog_show {dataset}`, `catalog_describe {dataset, description?, tags?, classification?, owner?}` | The data catalog: every dataset here (each with `fresh`), and what an operator says of one |
+| `datasets_find {q?, kind?, owner?, tag?, classification?}`, `lineage {dataset, direction?, depth?}` | Datasets found with who produces and consumes them; where a dataset comes from (`up`) or what comes of it (`down`). Metadata only, granting nothing |
+| `access_show {version?}`, `access_set {grants?, defaults?}`, `access_check {principal, action, dataset, at?, clearance?, roles?}` | The access plan: read it, write a new version, ask what it would decide with nothing touched (`action: "call"` with `callee: "<program>.<function>"` in place of `dataset` checks a grant of call) |
 | `rules_show`, `rules_set {name?, title?, vars?, rules?, on_broken?}`, `rules_remove {name}` | The rules every run is held to, the facts they may bind and the runs that broke them |
 | `ada_models`, `ada_model_create`, `ada_record`, `ada_decide`, `ada_query`, `ada_grade`, `ada_forget`, `ada_learn`, `ada_spec`, `ada_settings`, `ada_versions`, `ada_backtest`, `ada_job`, `ada_beam`, `ada_model_delete` | The Ada models this rrotor keeps (below) |
 | `apps_list` | The apps published to this rrotor: name, title, type, version, roles, review state, Open URL |
@@ -196,6 +203,61 @@ runs the function and Claude shows the page with the run's Result. An app's page
 versions are listed, and an app's page only for a caller who may open it. The page calls the program's functions
 with `window.rrotor.call(function, inputs)` (the `rrotor-programs` skill).
 
+### Connections: outside tool servers a program calls
+
+A program's `glyphh.json` may name `connections`, the outside MCP servers its functions call with
+`ctx.connection(name)` (how to write one: the `rrotor-programs` skill). rrotor makes each call itself, never the
+sandbox, so a scheduled run does not depend on any agent CLI's own MCP settings, and every call is scoped, audited
+(`connection.call`, never its arguments) and counted.
+
+- `{"mcp": "https://...", "tools": [...]}` is the organisation's own MCP server: free, no licence. Its credential,
+  when it needs one, is the program's secret `CONNECTION_<NAME>` (`CONNECTION_CRM` for `crm`), sent as the whole
+  `Authorization` header value (`Bearer ...`): set it with `secrets_form` like any secret; not set, no auth.
+- `{"app": "<app>", "tools": [...]}` is a Glyphh-managed connection: a Pipedream app slug, signed in once per
+  organisation on Glyphh. It needs a licence and a linked rrotor (`RROTOR_SERVER`): without a licence a call is
+  refused `E_LICENSE_REQUIRED`, without a server `E_CONNECTION_SERVER`. Without a licence, connect the tool's own MCP
+  server instead.
+- `tools` is the scope: a tool outside it is refused `E_CONNECTION_TOOL`, and none listed means nothing may be
+  called. To pick the scope with the person, deploy the program with the connection, call `connection_test
+  {program, connection}` (one `tools/list` of the server, each tool with `in_scope`), agree the tools, and deploy
+  again with them listed. `connections_list` shows whether each is ready (an MCP server's credential set or not; a
+  managed one's licence).
+- A program with connections runs on a cluster's head, which keeps the vault.
+
+### Triggers, hooks and the dead letter
+
+Beside its schedules, a function can run on events: its `on` in the manifest names a dataset's publication, another
+function's completion, a graph type written, or a hook (the `rrotor-programs` skill). Each event runs the function
+at most once, from a durable queue on the head.
+
+- **A hook** is `POST /v1/hooks/<program>/<function>` with the header `Rrotor-Event-Id` (1 to 200 characters) and any
+  JSON body (64 KB at most), to a function whose `on` has `{"hook": true}`: the URL an outside system posts to. The
+  same event id sent twice runs once. A full queue answers 503 `E_QUEUE_FULL` with `Retry-After`: the sender keeps the
+  event and sends it again.
+- **Retry, then dead letter:** a triggered run that ends other than `done` goes again as the function's `retry`
+  says; after that its event is dead letter. `runs_dead` lists them, with the code and reason; `run_replay {id}`
+  runs one again as a fresh chain, attempts from 0, and is the admin's alone (`E_ADMIN`). Replay only what the person
+  asks to, once the cause is fixed.
+- A loop (a function triggered by its own publication, or A triggering B triggering A) goes straight to dead letter,
+  `E_CALL_CYCLE` or `E_CALL_DEPTH`, never retried.
+
+### The licence
+
+rrotor works whole without a licence: every program, CLI, app, the graph, Ada, DuckDB, the rules, the audit log, a
+cluster of any size and MCP connections to the organisation's own servers. A licence from Glyphh adds only what needs
+Glyphh's own services: signing in through Glyphh (the apps' browser sign-in and a Glyphh sign-in as a bearer; without
+one those answer `E_LICENSE_REQUIRED` and callers use the local token or runtime keys), Glyphh-managed connections,
+and the organisation's app catalogue review on Glyphh (without one, a deploy is the approval). Nothing stops, fails or
+slows when a key is missing, expires or is bad.
+
+- `license_show` says `none`, `valid`, `expired` or `bad`, with `licensed`, its `tier`, `expires_at` and
+  `grace_until` (14 days past expiry), and with none held, the sources tried and why each was refused. It never shows
+  the key, and neither do you.
+- rrotor reads the key from `RROTOR_LICENCE` or `GLYPHH_LICENSE_KEY`, from `/data/licence.key` (read again each
+  minute: a renewed key needs no restart) or `/etc/rrotor/license.key`, or from the link: a linked local rrotor gets
+  the organisation's key from Glyphh's server. So linking (`rrotor.sh link`) is how a local rrotor gets one; never
+  ask the person to paste a key into the chat.
+
 ### Data: DuckDB, the catalog and the access plan
 
 - **DuckDB.** A program that says `"duck"` keeps one DuckDB database of its own, for aggregating data.
@@ -220,6 +282,15 @@ with `window.rrotor.call(function, inputs)` (the `rrotor-programs` skill).
   whole with the change); `access_check` asks what it would decide, with nothing touched: use it to show the person
   a grant does what they meant. Setting the plan and describing a dataset are the owner's: the local token or a
   signed-in person (a runtime key is `E_FORBIDDEN`). Agree every grant with the person before writing it.
+- **Calls between programs** (`ctx.call`) are granted by the plan too, with the action `call`: `{"id":
+  "front-asks", "to": "program:front", "action": "call", "on": {"program": "asker", "function": "start"}}` (`on`
+  without `function`: any of its functions). Default deny and no owner rule: with no grant a call is refused
+  `E_CALL_DENIED`, a program calling its own function included. `access_check` with `action: "call"` and `callee`
+  asks without calling.
+- **Contracts and discovery.** A program's manifest may say its `contract` (what it is, the datasets it consumes and
+  produces; `connection:<name>` is one of its own connections it reads). rrotor writes it into the graph as
+  `program/<name>` with `consumes` and `produces` edges, so `programs_list {consumes: "connection:crm"}`,
+  `datasets_find` and `lineage` find who reads and makes what. A contract is said, not enforced, and grants nothing.
 
 ### Rules on every run
 
@@ -228,8 +299,8 @@ the `default` ruleset (built in until the owner writes one: within its time, the
 manifest names them, nothing refused by the access plan, no undeclared host, a CLI only if it names one) and the
 program's own ruleset, named after it. The facts a rule may bind are `status`, `seconds`, `limit_seconds`,
 `graph_access`, `graph_reads`, `graph_writes`, `ada_access`, `ada_reads`, `ada_writes`, `duck_access`,
-`duck_reads`, `duck_writes`, `access_denied`, `agent_datasets`, `agent_classified`, `hosts_allowed`,
-`hosts_refused`, `clis_declared` and `cli_calls`. A broken rule is always an audit event (`rules.broken`) and a
+`duck_reads`, `duck_writes`, `publications`, `publications_refused`, `rows_quarantined`, `access_denied`, `agent_datasets`, `agent_classified`, `hosts_allowed`,
+`hosts_refused`, `clis_declared`, `cli_calls` and `connections_called`. A broken rule is always an audit event (`rules.broken`) and a
 line in the run's log; `on_broken` decides the rest: `record` (built in: the Result stands) or `fail` (the run
 ends `failed`, `E_RULES_BROKEN`). `rules_show` reads the rules, the facts and the last runs that broke one;
 `rules_set` writes the default's (`name: "default"`) or a program's, what it does not name staying as it was
@@ -263,4 +334,5 @@ or `"write"`). The `glyphh` SDK and command work against a rrotor with `GLYPHH_A
 `glyphh_ak_` followed by a runtime key (or a local rrotor's token).
 
 From code, the SDKs have the same calls: `from glyphh import Runtime` (Python) or `import { Runtime } from
-"@glyphh-ai/glyphh"`, which read the same token file.
+"@glyphh-ai/glyphh"`, which read the same token file (SDK 6.1.0 and later: `connections`, `test_connection`, `hook`,
+`dead`, `replay` and rrotor 1.1.0's `licence`).

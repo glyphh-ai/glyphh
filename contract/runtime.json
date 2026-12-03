@@ -1,6 +1,6 @@
 {
   "runtime": 1,
-  "description": "A local rrotor's API (the runtime a person installs, a Docker image on 127.0.0.1:7777, that hosts their programs and CLIs), as the SDKs' Runtime client reads it. Its own contract beside Ada Cloud's contract.json, which it does not touch: rrotor sends no Glyphh-Contract header. Written from rrotor's code (glyphh-ai/rrotor, src/rrotord/api/routes.py and ops.py, docs/architecture.md section 7), not recorded from a running image. Every route takes Authorization: Bearer <the local token> (a self-hosted rrotor: a runtime key); a refusal is {error: {code, message, ...}}.",
+  "description": "A local rrotor's API (the runtime a person installs, a Docker image on 127.0.0.1:7777, that hosts their programs and CLIs), as the SDKs' Runtime client reads it. Its own contract beside Ada Cloud's contract.json, which it does not touch: rrotor sends no Glyphh-Contract header. Written from rrotor's code (glyphh-ai/rrotor, src/rrotord/api/routes.py and ops.py, docs/architecture.md section 7; the licence, connections, hooks and the dead letter from rrotor 1.1.0's docs/reference/rest-api.md), not recorded from a running image. Every route takes Authorization: Bearer <the local token> (a self-hosted rrotor: a runtime key); a refusal is {error: {code, message, ...}}.",
   "routes": {
     "GET /v1/programs": "programs",
     "POST /v1/programs/deploy {bundle, commit} | {repo, commit, token?}": "program_version (201)",
@@ -19,7 +19,12 @@
     "GET /v1/clis": "clis",
     "POST /v1/clis/{name}/run {args, stdin?, files?}": "run",
     "GET /v1/licence": "licence",
-    "PUT /v1/licence <the key>": "licence (and kept)"
+    "PUT /v1/licence <the key>": "licence_kept (rrotor before 0.11.0 only: 0.11.0 and later read the key from their environment and files, and have no such route)",
+    "GET /v1/connections?program=": "connections",
+    "POST /v1/programs/{name}/connections/{connection}/test": "connection_test",
+    "POST /v1/hooks/{program}/{function} (Rrotor-Event-Id: <id>) <any JSON>": "hook (202)",
+    "GET /v1/dead?program=": "dead",
+    "POST /v1/dead/{id}/replay": "dead_event"
   },
   "run": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -226,7 +231,116 @@
   "licence": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Licence",
-    "description": "GET /v1/licence: {licence}; PUT adds kept. No key at all is Community: tier free, community true, state none",
+    "description": "GET /v1/licence (rrotor 1.1.0, docs/concepts/licence.md): the licence held, never the key. With none held: {state, licensed: false, refused: [{source, reason}]}. A licence adds only signing in through Glyphh, Glyphh-managed connections and the catalogue review on Glyphh; nothing else is gated",
+    "type": "object",
+    "required": ["state", "licensed"],
+    "properties": {
+      "state": { "enum": ["none", "valid", "expired", "bad"] },
+      "licensed": { "type": "boolean" },
+      "tier": { "type": "string" },
+      "license_id": { "type": ["string", "null"] },
+      "customer_id": { "type": ["string", "null"] },
+      "source": { "type": ["string", "null"] },
+      "issued_at": { "type": ["string", "null"] },
+      "expires_at": { "type": ["string", "null"] },
+      "grace_until": { "type": ["string", "null"] },
+      "in_grace": { "type": "boolean" },
+      "refused": { "type": "array", "items": { "type": "object", "required": ["source", "reason"] } }
+    }
+  },
+  "connections": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Connections",
+    "description": "GET /v1/connections?program= (rrotor 1.1.0, docs/concepts/connections.md): each program's connections, never a secret. kind mcp: the org's own MCP server (mcp, its credential's secret name, whether it is set); kind app: a Glyphh-managed one (app, whether a licence is held)",
+    "type": "object",
+    "required": ["connections"],
+    "properties": {
+      "connections": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["program", "name", "kind", "tools", "ready"],
+          "properties": {
+            "program": { "type": "string" },
+            "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,52}$" },
+            "kind": { "enum": ["mcp", "app"] },
+            "tools": { "type": "array", "items": { "type": "string" } },
+            "mcp": { "type": "string" },
+            "secret": { "type": "string" },
+            "credential": { "type": "boolean" },
+            "app": { "type": "string" },
+            "licensed": { "type": "boolean" },
+            "ready": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  },
+  "connection_test": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ConnectionTest",
+    "description": "POST /v1/programs/{name}/connections/{connection}/test: one tools/list of the connection's server, each tool with whether the scope allows it",
+    "type": "object",
+    "required": ["program", "connection", "kind", "scope", "tools"],
+    "properties": {
+      "program": { "type": "string" },
+      "connection": { "type": "string" },
+      "kind": { "enum": ["mcp", "app"] },
+      "scope": { "type": "array", "items": { "type": "string" } },
+      "tools": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["name", "in_scope"],
+          "properties": { "name": { "type": "string" }, "description": { "type": "string" }, "inputSchema": { "type": "object" }, "in_scope": { "type": "boolean" } }
+        }
+      }
+    }
+  },
+  "hook": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Hook",
+    "description": "POST /v1/hooks/{program}/{function} (docs/concepts/runs.md, triggers): 202, the event queued; queued false when that event id was kept already (it runs once)",
+    "type": "object",
+    "required": ["event", "program", "function", "queued"],
+    "properties": { "event": { "type": "string" }, "program": { "type": "string" }, "function": { "type": "string" }, "queued": { "type": "boolean" } }
+  },
+  "dead_event": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "DeadEvent",
+    "description": "A trigger's event in the queue: what GET /v1/dead lists (state dead) and what a replay answers",
+    "type": "object",
+    "required": ["id", "event", "kind", "program", "function", "state", "attempts"],
+    "properties": {
+      "id": { "type": "integer" },
+      "event": { "type": "string" },
+      "kind": { "type": "string" },
+      "subject": { "type": ["string", "null"] },
+      "program": { "type": "string" },
+      "function": { "type": "string" },
+      "state": { "type": "string" },
+      "attempts": { "type": "integer", "minimum": 0 },
+      "run_id": { "type": ["string", "null"] },
+      "by": { "type": ["string", "null"] },
+      "depth": { "type": "integer", "minimum": 0 },
+      "code": { "type": ["string", "null"] },
+      "reason": { "type": ["string", "null"] },
+      "created_at": {},
+      "updated_at": {}
+    }
+  },
+  "dead": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Dead",
+    "description": "GET /v1/dead?program=: the triggers' dead letter, newest first (500 at most)",
+    "type": "object",
+    "required": ["dead"],
+    "properties": { "dead": { "type": "array", "items": { "type": "object", "required": ["id", "event", "program", "function", "state"] } } }
+  },
+  "licence_kept": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "LicenceKept",
+    "description": "PUT /v1/licence on a rrotor before 0.11.0: {licence, kept}. rrotor 0.11.0 and later have no such route",
     "type": "object",
     "required": ["licence"],
     "properties": {
@@ -303,6 +417,18 @@
     "E_NOT_IN_PLAN",
     "E_VAULT",
     "E_SCHEDULER",
-    "E_UNAVAILABLE"
+    "E_UNAVAILABLE",
+    "E_LICENSE_REQUIRED",
+    "E_CONNECTION",
+    "E_CONNECTION_UNDECLARED",
+    "E_CONNECTION_TOOL",
+    "E_CONNECTION_SERVER",
+    "E_HOOK",
+    "E_HOOK_MISSING",
+    "E_QUEUE_FULL",
+    "E_TRIGGERS",
+    "E_ADMIN",
+    "E_EVENT_MISSING",
+    "E_EVENT_STATE"
   ]
 }

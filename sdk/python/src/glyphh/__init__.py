@@ -90,6 +90,8 @@ from .runtime import (
     DEFAULT_RUNTIME_URL,
     Approval,
     Cli,
+    Connection,
+    DeadEvent,
     Licence,
     Program,
     ProgramVersion,
@@ -105,6 +107,8 @@ __all__ = [
     "Approval",
     "Cli",
     "CliDeniedError",
+    "Connection",
+    "DeadEvent",
     "DeployError",
     "FunctionMissingError",
     "InputsError",
@@ -192,4 +196,4 @@ __all__ = [
     "VersionGoneError",
     "VersionMissingError",
 ]
-__version__ = "6.0.0"
+__version__ = "6.1.0"

@@ -1,6 +1,6 @@
 ---
 name: rrotor-programs
-description: Write a program or a CLI manifest for rrotor, the local Glyphh runtime: glyphh.json and program.py (functions, inputs, approvals, secrets, schedules, a SQLite database, a DuckDB database for aggregating data, rrotor's Ada models, agents over the Agent Client Protocol, a page shown in Claude as an applet, declared hosts), or a "kind": "cli" manifest that installs a pinned command-line tool. Use when the person wants something to run on their rrotor (a job, an integration, a scheduled task, a data aggregation, a decision by an Ada model on rrotor, an agent a program drives, a panel inside Claude, a sandboxed CLI such as gh), before deploying it with the rrotor skill. Not for Ada models in Ada Cloud (the ada skill).
+description: Write a program or a CLI manifest for rrotor, the local Glyphh runtime: glyphh.json and program.py (functions, inputs, approvals, secrets, schedules, triggers (on, retry, hooks), calls to other programs (calls, ctx.call), connections to outside MCP servers (ctx.connection), a contract, a SQLite database, a DuckDB database for aggregating data, rrotor's Ada models, agents over the Agent Client Protocol, a page shown in Claude as an applet, declared hosts), or a "kind": "cli" manifest that installs a pinned command-line tool. Use when the person wants something to run on their rrotor (a job, an integration, a scheduled task, a webhook, a step that runs when another finishes, a call of an MCP server's tools, a data aggregation, a decision by an Ada model on rrotor, an agent a program drives, a panel inside Claude, a sandboxed CLI such as gh), before deploying it with the rrotor skill. Not for Ada models in Ada Cloud (the ada skill).
 ---
 
 # Writing a program or a CLI for rrotor
@@ -62,7 +62,12 @@ approves it (the rrotor skill).
 - `databases: ["sqlite"]`: a SQLite file in its data folder, `ctx.db`. `"data": true`: a persistent folder,
   `ctx.data`. `"folders": true`: a call may carry folders of the machine the owner shares (`RROTOR_FOLDERS`), told as
   `ctx.folders`.
-- A program that names the graph, DuckDB, Ada, CLIs or keeps data runs every call on a cluster's head.
+- `connections`: the outside MCP servers its functions call with `ctx.connection(name)` (below).
+- A function's `calls`, `on` and `retry`: the other programs' functions it calls with `ctx.call`, the events it runs
+  on, and how a triggered run that failed goes again (below).
+- `contract`: what the program is and what it reads and makes, for discovery (below).
+- A program that names the graph, DuckDB, Ada, CLIs, connections or `calls`, or keeps data, runs every call on a
+  cluster's head.
 - `schedules`: `{function, cron, tz?, input?, name?}`; five-field cron or `@daily` and the like; `input` must fit the
   function's schema. The runtime fires them itself; an approval waits like any other run's.
 - `limits`: `seconds` 1 to 3600 (300), `memory_mb` 64 to 8192 (512).
@@ -103,16 +108,115 @@ def start(ctx: Ctx, inputs: dict) -> Result:
   `ctx.log(message, **detail)`, `ctx.today()`, `ctx.yesterday()`, `ctx.caller` (`claude` or `schedule`),
   `ctx.clearance` (0 to 1, the call's), `ctx.cli(name, args, stdin=None)` (a command of a CLI it names: `exit_code`,
   `stdout`, `stderr`; one the CLI's `approvals` names waits for the person), `ctx.agent(name)`, `ctx.graph`,
-  `ctx.duck`, `ctx.ada`, `ctx.catalog` (the data catalog, read: `list`, `search`, `show`), `ctx.folders`. `rrotor` is
+  `ctx.duck`, `ctx.ada`, `ctx.catalog` (the data catalog, read: `list`, `search`, `show`), `ctx.connection(name)`,
+  `ctx.call(program, function, inputs, key=None)`, `ctx.folders`. `ctx.caller` is `trigger` for a run an event
+  started. `rrotor` is
   in the sandbox already: never install it or list it in `requirements.lock`. The Glyphh SDK (`import glyphh`) is
   there too.
 - `load(ctx)` and `end(ctx)` are rrotor's hooks, called before and after every run: never give a helper of another
   shape those names.
 - Its tests use `rrotor.testing.Harness` (inputs, answers, a folder, an `http` that answers what the test says,
   `secrets={...}`, `database=<a file>`, `clis={"gh": FakeCli(...)}`, `graph=FakeGraph("write")`,
-  `duck=FakeDuck("write")`, `ada=FakeAda("write", models={...})`, `catalog=FakeCatalog([...])`). rrotor's
+  `duck=FakeDuck("write")`, `ada=FakeAda("write", models={...})`, `catalog=FakeCatalog([...])`,
+  `connections={"crm": FakeConnection([...], {...})}`, `calls={"billing.check": {...}}`). rrotor's
   `examples/daily_sales` is the model to follow, `examples/hubspot_pipeline` for a pipeline and `examples/aggregate`
   for DuckDB.
+
+## Connections: an outside MCP server's tools
+
+A connection is an outside tool server the program calls through rrotor: rrotor makes the call, never the sandbox.
+Agree with the person which server, and which of its tools the program may call.
+
+```json
+"connections": {
+  "crm": {"mcp": "https://mcp.acme.com/mcp", "tools": ["search_deals", "get_deal"]},
+  "mail": {"app": "gmail", "tools": ["send_email"]}
+}
+```
+
+```python
+def start(ctx, inputs):
+    crm = ctx.connection("crm")                       # crm.tools(): its scope
+    found = crm.call("search_deals", {"q": "renewal"})  # {"content": [...], "isError": bool, "structuredContent"?: ...}
+    if found["isError"]:
+        return Result.failed("search", "The CRM could not search.", detail=found["content"])
+    return Result.done(found["content"])
+```
+
+- A name is snake case (`^[a-z][a-z0-9_]{0,52}$`). `{"mcp": "https://...", "tools": [...]}` is the organisation's own
+  MCP server: free; an `https` URL with no user or password and no wildcard host; its host joins the egress
+  allowlist beside `hosts`. Its credential, when it needs one, is the program's secret `CONNECTION_<NAME>` (here
+  `CONNECTION_CRM`), the whole `Authorization` header value (`Bearer ...`); declare it in `secrets` and the person sets
+  it with `secrets_form`.
+- `{"app": "<app>", "tools": [...]}` is a Glyphh-managed connection (a Pipedream app slug, signed in once per
+  organisation on Glyphh): it needs a licence and a linked rrotor (`E_LICENSE_REQUIRED`, `E_CONNECTION_SERVER`).
+- `tools` is the scope: a tool outside it is `E_CONNECTION_TOOL`, none listed means nothing may be called; a name the
+  manifest does not declare is `E_CONNECTION_UNDECLARED`. `connection_test` (the rrotor skill) lists what the server
+  offers. A CLI has no connections.
+- `.call(tool, arguments=None)` answers the tool's result as its server gave it: a tool that fails answers
+  `isError: true`; a call rrotor refuses or cannot make raises `ConnectionsError` with its `code` (`E_CONNECTION` for a
+  server that failed). `ctx.connections.names()` lists the names. Each call is audited and counted
+  (`connections_called`), never its arguments.
+- Tests: `Harness(..., connections={"crm": FakeConnection(["search_deals"], {"search_deals": lambda args: {...}})})`;
+  `.calls` lists what was called, and `FakeConnection(..., refuse="E_LICENSE_REQUIRED")` refuses every call.
+
+## Calls and triggers: programs as steps of a pipeline
+
+A function may call another program's function, and may run on an event rather than (or as well as) a schedule:
+
+```json
+"functions": {
+  "start": {
+    "calls": ["enrich.start", "billing.check"],
+    "on": [{ "published": "duck:crm/customers" }, { "hook": true }],
+    "retry": { "max": 3, "backoff": "PT30S" }
+  }
+}
+```
+
+- **`calls`** (at most 50, each `<program>.<function>`) and **`ctx.call(program, function, inputs=None, *,
+  key=None)`**: runs the callee as a child run, as the callee (its own manifest, secrets and grants, no more
+  clearance than this run), and answers its Result's data. A call not in `calls` is `E_CALL_UNDECLARED`; the access
+  plan must also grant `call` on it to `program:<this one>` (default deny, no owner rule: `E_CALL_DENIED`; the rrotor
+  skill writes the grant, agreed with the person). A call is a checkpoint: the same callee, inputs and `key` answer
+  what they answered, so a resumed run never opens a second child. A child that waits puts this run in waiting with
+  its step and prompt; the answer goes to the child, and the function runs again. A refusal or a child that ends
+  other than `done` raises `CallError` with its `code` (`E_CALL_DEPTH` past 4 deep, `E_CALL_CYCLE`, `E_BUDGET`, the
+  child's own).
+- **`on`** (at most 50), each exactly one of `{"published": "<dataset>"}` (a publication of that dataset applied),
+  `{"completed": "<program>.<function>"}` (a run of it ended `done`), `{"graph": "<type>"}` (nodes or edges of that
+  type written) or `{"hook": true}` (`POST /v1/hooks/<program>/<function>` with `Rrotor-Event-Id`, the rrotor skill).
+  The function is called with `inputs = {"event": {id, kind, subject, ...}}` (a publication adds `dataset`,
+  `version`, `seq`, `verdict`; a completion `run_id`; a graph write `type`, `op`; a hook `data`, its body) and
+  `ctx.caller == "trigger"`. Each event runs it at most once. Mark a
+  function whose completion triggers others `"writes": true`, so it runs on the head, where the queue is.
+- **`retry`**: for a triggered run that ends other than `done`, `max` more runs (0 to 20) after `backoff` (an ISO 8601
+  duration, a day at most, default `PT30S`), doubled each time; then its event is dead letter (`runs_dead`,
+  `run_replay`: the rrotor skill). Unset: no retry.
+- Tests: `Harness(..., calls={"billing.check": {"ok": True}})` answers `ctx.call` (data, a `Result`, or a function of
+  the inputs); `h.call_calls` lists each call made, and a callee not named is `E_CALL_UNDECLARED`.
+
+## A contract: what it reads and makes
+
+```json
+"contract": {
+  "classifications": ["SOURCE"],
+  "purpose": "Deals from the CRM, published for the revenue pipeline",
+  "consumes": ["connection:crm"],
+  "produces": ["duck:sales_sync/deals"],
+  "side_effects": "none",
+  "idempotent": true
+}
+```
+
+Optional, for discovery: `classifications` (any of `SOURCE`, `TRANSFORM`, `RESOLVE`, `VALIDATE`, `REASON`, `DECIDE`,
+`PUBLISH`, `ACT`, `PRESENT`, `COMPOSE`), `purpose`, `consumes` and `produces` (datasets by their catalog names:
+`duck:<program>/<table>`, `file:<program>/files/<path>`, `file:<program>/data/<path>`, `sqlite:<program>`,
+`graph:<type>`, `ada:<model>`; and in `consumes` only, `connection:<name>`, one of its own `connections`: a connection
+is only consumed, `produces` refuses it), `side_effects` (`none`, `internal`, `external`) and `idempotent`. A deploy
+refuses a contract that does not fit the manifest (it produces only its own stores; producing `duck:` takes `"duck":
+"write"`, `graph:` takes `"graph": "write"`, and so on). It is said, not enforced, and grants nothing: rrotor writes
+it into the graph as the program's node, and `programs_list`, `datasets_find` and `lineage` find it.
 
 ## DuckDB: aggregating data
 

@@ -2,6 +2,33 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 4.1.0 — 2026-12-03
+
+The pinned rrotor is 1.1.0 (`ghcr.io/glyphh-ai/rrotor:1.1.0`), in the rrotor skill's script (`PINNED_VERSION`) and
+the panel (`RROTOR_PINNED`). `rrotor.sh update`, or **update** beside this machine's rrotor in the Account section,
+brings a running rrotor up to it on the same volume: programs, runs, secrets and apps stay.
+
+The rrotor skills now describe what rrotor 1.1.0 adds, as its docs say it:
+
+- **rrotor**: connections, the outside MCP servers a program calls through rrotor (`connections_list`,
+  `connection_test`; `{"mcp": url, "tools": [...]}` free, its credential the secret `CONNECTION_<NAME>`;
+  `{"app": slug, "tools": [...]}` Glyphh-managed, needing a licence); hooks, retries and the dead letter
+  (`POST /v1/hooks/<program>/<function>` with `Rrotor-Event-Id`, `runs_dead`, `run_replay`); the licence
+  (`license_show`: rrotor is complete without one, and a key adds only signing in through Glyphh, Glyphh-managed
+  connections and the catalogue review; read from `RROTOR_LICENCE`, `/data/licence.key` or the link); grants of
+  `call` between programs and `access_check` of one; contracts, `programs_list` by contract, `datasets_find` and
+  `lineage`; the run facts `publications`, `publications_refused`, `rows_quarantined` and `connections_called`.
+  Nothing says rrotor has no licence any more.
+- **rrotor-programs**: the manifest's `connections` and `ctx.connection(name).tools()` / `.call(tool, arguments)`;
+  a function's `calls`, `on` (`published`, `completed`, `graph`, `hook`) and `retry`; `ctx.call` and a triggered
+  run's `inputs.event` and `ctx.caller == "trigger"`; a `contract`, with `connection:<name>` in `consumes` only; the
+  test fakes `FakeConnection` and `Harness(calls=...)`.
+- **rrotor-graph**: a pipeline that reads its source through an MCP connection, and steps across programs chained by
+  `on`, `retry` and `ctx.call` rather than by schedules.
+
+The README says the same, and the SDK it names is 6.1.0 (`connections`, `test_connection`, `hook`, `dead`, `replay`,
+and `licence` as rrotor 1.1.0 answers it). The hook's User-Agent is `glyphh-hook/4.1.0`.
+
 ## 4.0.0 — 2026-12-03
 
 The plugin is the 1.22.0 plugin restored. Glyphh runs again at `api.glyphh.ai`, `ada.glyphh.ai` and

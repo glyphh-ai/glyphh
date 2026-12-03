@@ -2,6 +2,35 @@
 
 Both packages carry one version; a tag `sdk-v<version>` publishes both.
 
+## 6.1.0 — 2026-12-03
+
+`Runtime` reads rrotor 1.1.0 (`ghcr.io/glyphh-ai/rrotor:1.1.0`, the release the glyphh plugin 4.1.0 pins). Python and
+TypeScript; `contract/runtime.json` and its fixtures carry the new routes, written from rrotor 1.1.0's
+`docs/reference/rest-api.md` and its code.
+
+- **Connections:** `connections(program=)` (`GET /v1/connections`): each program's connections as its glyphh.json
+  declares them (`{"mcp": url, "tools": [...]}`, the org's own MCP server, its credential the optional secret
+  `CONNECTION_<NAME>`; `{"app": slug, "tools": [...]}`, Glyphh-managed, needing a licence), typed `Connection`
+  (`kind`, `tools`, `ready`, `mcp`, `secret`, `credential`, `app`, `licensed`), never a secret's value.
+  `test_connection(program, connection)` / `testConnection` (`POST /v1/programs/{name}/connections/{connection}/test`):
+  one `tools/list`, each tool with `in_scope`.
+- **Hooks and the dead letter:** `hook(program, function, event_id, data=)` (`POST /v1/hooks/{program}/{function}`
+  with `Rrotor-Event-Id`): `{event, program, function, queued}`, the function run at most once per event id.
+  `dead(program=)` (`GET /v1/dead`) and `replay(event)` (`POST /v1/dead/{id}/replay`, the admin's alone), typed
+  `DeadEvent`.
+- **The licence, fixed:** `licence()` read `{licence: ...}` with a pre-0.11.0 rrotor's limits, which rrotor 0.11.0 and
+  later do not send. It now reads rrotor 1.1.0's answer: `state` (`none`, `valid`, `expired`, `bad`), `licensed`,
+  `tier`, `license_id`, `customer_id`, `source`, `issued_at`, `expires_at`, `grace_until`, `in_grace`, and `refused`
+  with none held. A licence adds only signing in through Glyphh, Glyphh-managed connections and the catalogue review;
+  rrotor limits nothing without one. Python's `Licence` keeps the old fields (empty against 1.1.0); TypeScript's
+  `Licence` is the new shape and the old one is `LegacyLicence`.
+- **`set_licence` / `setLicence` are deprecated:** rrotor 0.11.0 and later have no `PUT /v1/licence`. rrotor 1.1.0
+  reads its key from `RROTOR_LICENCE` or `GLYPHH_LICENSE_KEY`, `/data/licence.key`, `/etc/rrotor/license.key` or the
+  link to Glyphh's server.
+- A refusal with any of rrotor 1.1.0's new codes (`E_LICENSE_REQUIRED`, `E_CONNECTION`, `E_CONNECTION_UNDECLARED`,
+  `E_CONNECTION_TOOL`, `E_CONNECTION_SERVER`, `E_HOOK`, `E_HOOK_MISSING`, `E_QUEUE_FULL`, `E_TRIGGERS`, `E_ADMIN`,
+  `E_EVENT_MISSING`, `E_EVENT_STATE`) is a `RrotorError` with that code.
+
 ## 6.0.0 — 2026-12-03
 
 The 3.14.0 SDKs again: Glyphh runs again at `api.glyphh.ai` and `ada.glyphh.ai`, so the cuts of 4.0.0 (Ada only) and
