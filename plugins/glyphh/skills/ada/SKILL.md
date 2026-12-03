@@ -1,6 +1,6 @@
 ---
 name: ada
-description: Build, load, tune and ask Ada models in the Ada the user runs, through the Glyphh connector's ada_* tools. Use when the user wants software (or Claude) to decide something the way it was decided before (route a ticket, pick the fix for an error, triage a lead, approve or refuse, apply a policy), to load a history of past cases and outcomes so the next case is answered from precedent, to backtest or tune such a model, to read one of its answers, or to call it from their own code with an API key; or asks about Ada, Ada Cloud, a model's spec, which Ada version a model runs or upgrading it (Ada versions, betas, deprecations), or the Glyphh SDKs.
+description: Build, load, tune and ask Ada models in Ada Cloud through the Glyphh connector's ada_* tools. Use when the user wants software (or Claude) to decide something the way it was decided before (route a ticket, pick the fix for an error, triage a lead, approve or refuse, apply a policy), to load a history of past cases and outcomes so the next case is answered from precedent, to backtest or tune such a model, to read one of its answers, or to call it from their own code with an API key; or asks about Ada, Ada Cloud, a model's spec, which Ada version a model runs or upgrading it (Ada versions, betas, deprecations), or the Glyphh SDKs.
 ---
 
 # Ada
@@ -11,18 +11,13 @@ expected cost, calibrated probabilities, whether a person should decide instead,
 same question always gets the same answer, no language model is in the path, and the model says when it does not
 know. It learns one confirmed case at a time.
 
-Ada answers where the user runs it, for example their own rrotor (https://github.com/glyphh-ai/rrotor): Glyphh no
-longer runs one (Ada Cloud is shut down), and no address is built in anywhere. The user points each part at their
-Ada: `GLYPHH_ADA_URL` for the SDKs and the `glyphh` command (or `glyphh login --url https://...`, which keeps the
-address beside the key), and `GLYPHH_MCP_URL` for the connector. When an address is not set, the part says so and
-how to set it: tell the user that, and never guess or suggest an address yourself. There is no repository and no
-code to write for a model: the spec is JSON, and you write it with the user.
+Glyphh runs it: Ada Cloud, at `https://ada.glyphh.ai`. There is nothing to install, deploy or host, no repository and
+no code to write for a model: the spec is JSON, and you write it with the user.
 
 ## How you reach it
 
-Through the Glyphh connector: the MCP endpoint of where the user's Ada runs. The plugin's `.mcp.json` reads its
-address from the `GLYPHH_MCP_URL` environment variable (set before Claude starts), or the user adds that address
-once in Claude (Settings, Connectors) and signs in. Its Ada tools:
+Through the Glyphh connector, `https://api.glyphh.ai/mcp`, added once in Claude (Settings, Connectors) and signed in
+with Google or GitHub. Its Ada tools:
 
 | Tool | Does |
 |---|---|
@@ -46,8 +41,8 @@ once in Claude (Settings, Connectors) and signs in. Its Ada tools:
 | `create_api_key {name, expires_in_days?, clearance?}`, `api_keys`, `revoke_api_key` | A key for the user's code, shown once; the keys; revoke one |
 
 No `ada_*` tools: the connector is not added, or not signed in. With a shell, the `glyphh` command does the same
-work (the glyphh-cli skill); without one, ask the user to set `GLYPHH_MCP_URL` to their Ada's MCP address and
-restart Claude (or add that address in Claude's Connectors) and sign in. Never ask for a key or a token in the chat.
+work (the glyphh-cli skill); without one, ask the user to add `https://api.glyphh.ai/mcp` in Claude's Connectors
+and sign in. Never ask for a key or a token in the chat.
 
 A model name is lower case letters, digits and `_ . -`, at most 63. A refusal carries a code: `E_LIMIT` (the plan's
 cap: `reason`, `used`, `max`), `E_SPEC` (the spec or a case does not fit it; `path` says where), `E_SPEC_LIMIT`,
@@ -197,9 +192,7 @@ it; moving to another Ada version is the person's choice, made with a backtest i
 
 `create_api_key {name}` makes a key, shown once (`clearance` below 1 for a caller who may not see the secured roles;
 `expires_in_days` for one that should lapse): the user keeps it as a secret (`GLYPHH_API_KEY` in their environment or
-secret store), never in the chat, a file in the repository, or a commit. Their code also needs to know where their
-Ada answers: `GLYPHH_ADA_URL` in the same environment (or `url` passed to `Ada`); without it the SDK refuses with
-`E_CONFIG` and says how to set it. Then:
+secret store), never in the chat, a file in the repository, or a commit. Then:
 
 ```python
 from glyphh import Ada                      # pip install glyphh
@@ -225,7 +218,7 @@ const b = await new Ada().beam("charged twice", [
 ], { width: 5 });
 ```
 
-Or `POST $GLYPHH_ADA_URL/v1/decide {model, data}` and `POST $GLYPHH_ADA_URL/v1/beam {start, hops,
+Or `POST https://ada.glyphh.ai/v1/decide {model, data}` and `POST https://ada.glyphh.ai/v1/beam {start, hops,
 width?, values?, miss?}` with `Authorization: Bearer <key>`. The SDKs also make
 models, import files, backtest, tune and export, with typed errors (`LimitError`, `SpecReadingError`, ...), and know
 Ada versions (3.3 and later): `ada.ada.versions()`, `create_model(..., ada=)`, `model.info().ada`,

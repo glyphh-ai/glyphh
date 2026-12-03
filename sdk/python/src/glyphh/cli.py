@@ -1,15 +1,16 @@
-"""`glyphh`: Ada from a terminal, for people and for agents with a shell. Every command prints the API's own
+"""`glyphh`: Ada Cloud from a terminal, for people and for agents with a shell. Every command prints the API's own
 answer as JSON on stdout; a refusal prints `{"error": {code, message, ...}}` on stderr and exits 1, a usage
-mistake exits 2. It runs on an API key: GLYPHH_API_KEY, or the one `glyphh login` keeps for this machine. Where Ada
-answers is never built in: GLYPHH_ADA_URL, or the address `glyphh login --url ...` keeps beside the key.
+mistake exits 2. It runs on an API key: GLYPHH_API_KEY, or the one `glyphh login` keeps for this machine.
 
-    glyphh login --url https://ada.example.com
+    glyphh login
     glyphh models
     glyphh create tickets --spec spec.json
     glyphh import tickets history.csv --mapping '{"Plan": "ticket.what.plan", "Result": "outcome"}'
     glyphh decide tickets '{"ticket": {"what": {"plan": "pro", "text": "charged twice"}}}'
     glyphh beam "card lost" --hops @hops.json --width 5       (a chain of models: one's outcome, the next's question)
     glyphh record tickets @case.json --outcome refund
+    glyphh bot new "each morning, sum up the repo's new issues"      (bots: glyphh.bots)
+    glyphh bots run inbox-cat --input "lunch?" --wait                (the org's hosted bots: glyphh.hosted)
 
 A JSON argument is the JSON itself, `@file` for a file's, or `-` for stdin's."""
 
@@ -25,7 +26,9 @@ from pathlib import Path
 from typing import Any, List, Optional, Sequence
 
 from . import __version__
-from .client import Ada, AdaVersions, Beam, Decision, Job, Usage, ada_url
+from . import hosted_cli
+from .bots import cli as bots_cli
+from .client import Ada, AdaVersions, Beam, Decision, Job, Usage
 from .credentials import KEY_PREFIX, credentials_path, forget_key, read_key, save_key
 from .errors import AdaError
 
@@ -79,44 +82,29 @@ def _shown(key: str) -> str:
     return f"{key[: len(KEY_PREFIX)]}…{key[-4:]}"
 
 
-def _login_url(a: argparse.Namespace) -> str:
-    """The address login checks the key against and keeps beside it: --url, else GLYPHH_ADA_URL, else the one already
-    kept; with none of them it is asked for at a prompt (never with --key-stdin: stdin is the key's)."""
-    try:
-        return ada_url(a.url)
-    except AdaError:
-        if a.url or os.environ.get("GLYPHH_ADA_URL") or a.key_stdin:
-            raise
-    print("Where your Ada answers (for example your rrotor's address), starting with https://", file=sys.stderr)
-    print("Ada's address: ", end="", file=sys.stderr, flush=True)
-    return ada_url(sys.stdin.readline().strip() or None)
-
-
 def login(a: argparse.Namespace) -> None:
-    url = _login_url(a)
     if a.key_stdin:
         key = sys.stdin.readline().strip()
     else:
-        print(f"An API key made where your Ada runs ({url}).", file=sys.stderr)
+        print("An API key from https://platform.glyphh.ai (API Keys), or from Claude's Glyphh connector.", file=sys.stderr)
         key = getpass.getpass("API key: ").strip()
     if not key.startswith(KEY_PREFIX):
-        raise AdaError("E_INVALID", f"That is not an Ada API key: they start with {KEY_PREFIX}.")
-    used = Ada(url, key).usage()  # a key Ada refuses is never kept
-    path = save_key(key, url=url)
-    _out({"logged_in": True, "key": _shown(key), "url": url, "plan": used.plan, "kept": str(path)})
+        raise AdaError("E_INVALID", f"That is not an Ada Cloud API key: they start with {KEY_PREFIX}.")
+    used = Ada(key=key).usage()  # a key Ada refuses is never kept
+    path = save_key(key)
+    _out({"logged_in": True, "key": _shown(key), "plan": used.plan, "kept": str(path)})
 
 
 def logout(_: argparse.Namespace) -> None:
-    _out({"logged_out": forget_key(), "note": "The key stays live until it is revoked where your Ada runs."})
+    _out({"logged_out": forget_key(), "note": "The key stays live until it is revoked on the API Keys page."})
 
 
 def whoami(_: argparse.Namespace) -> None:
-    env = os.environ.get("GLYPHH_API_KEY")
+    env = os.environ.get("GLYPHH_API_KEY") or os.environ.get("GLYPHH_RUNTIME_KEY")
     key, source = (env, "GLYPHH_API_KEY") if env else (read_key(), str(credentials_path()))
     if not key:
         return _out({"logged_in": False})
-    ada = Ada(key=key)
-    _out({"logged_in": True, "key": _shown(key), "from": source, "url": ada.url, "plan": ada.usage().plan})
+    _out({"logged_in": True, "key": _shown(key), "from": source, "plan": Ada(key=key).usage().plan})
 
 
 def models(_: argparse.Namespace) -> None:
@@ -258,8 +246,7 @@ def releases(_: argparse.Namespace) -> None:
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(
         prog="glyphh",
-        description="Ada from a terminal: every answer is JSON on stdout. A JSON argument is the JSON, @file, or -. "
-        "Where Ada answers is GLYPHH_ADA_URL, else the address `glyphh login --url URL` kept; none is built in.",
+        description="Ada Cloud from a terminal: every answer is JSON on stdout. A JSON argument is the JSON, @file, or -.",
     )
     top.add_argument("--version", action="version", version=f"glyphh {__version__}")
     sub = top.add_subparsers(dest="command", required=True, metavar="command")
@@ -280,12 +267,11 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--clearance", type=float, help="read with less clearance than the key's")
         return p
 
-    p = cmd("login", login, "Keep an API key and Ada's address for this machine (~/.glyphh/credentials.json), checked first", model_arg=False)
-    p.add_argument("--url", help="where your Ada answers, e.g. your rrotor's address (else GLYPHH_ADA_URL, else the one kept, else asked)")
+    p = cmd("login", login, "Keep an API key for this machine (~/.glyphh/credentials.json), checked first", model_arg=False)
     p.add_argument("--key-stdin", action="store_true", help="read the key from stdin, not a prompt")
-    cmd("logout", logout, "Forget the kept API key and address (the key stays live until revoked)", model_arg=False)
-    cmd("whoami", whoami, "Which key this machine uses, from where, Ada's address, and its org's plan", model_arg=False)
-    cmd("usage", usage, "What the org uses of Ada against its plan this month", model_arg=False)
+    cmd("logout", logout, "Forget the kept API key (it stays live until revoked)", model_arg=False)
+    cmd("whoami", whoami, "Which key this machine uses, from where, and its org's plan", model_arg=False)
+    cmd("usage", usage, "What the org uses of Ada Cloud against its plan this month", model_arg=False)
     cmd("releases", releases, "Every Ada version: status, dates, notes, the org's models on it", model_arg=False)
 
     cmd("models", models, "The org's models", model_arg=False)
@@ -364,6 +350,8 @@ def parser() -> argparse.ArgumentParser:
     p = cmd("cancel", cancel, "Stop a job: one not started at once, a running one at its next step", model_arg=False)
     p.add_argument("id", help="the job's id")
 
+    bots_cli.register(sub, _out)
+    hosted_cli.register(sub, _out)
     return top
 
 
@@ -380,7 +368,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 1
     except KeyboardInterrupt:
         return 130
-    return 0
+    return int(getattr(a, "exit_code", 0))
 
 
 if __name__ == "__main__":

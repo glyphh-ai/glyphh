@@ -1,8 +1,7 @@
 # @glyphh-ai/glyphh
 
-Ada for TypeScript and JavaScript: your models in Ada, wherever you run it (for example your own
-[rrotor](https://github.com/glyphh-ai/rrotor)), called with an API key. Node 18 or later (or any runtime with
-`fetch`), no dependencies.
+Ada for TypeScript and JavaScript: your models in Ada Cloud, `https://ada.glyphh.ai`, called with an API key.
+Node 18 or later (or any runtime with `fetch`), no dependencies.
 
 ```bash
 npm install @glyphh-ai/glyphh
@@ -11,8 +10,7 @@ npm install @glyphh-ai/glyphh
 ```ts
 import { Ada, LimitError } from "@glyphh-ai/glyphh";
 
-const ada = new Ada();          // GLYPHH_ADA_URL and GLYPHH_API_KEY from the environment
-// or: new Ada({ url: "https://ada.example.com", key: "glyphh_ak_..." })
+const ada = new Ada();          // GLYPHH_API_KEY from the environment; or new Ada({ key: "glyphh_ak_..." })
 
 const d = await ada.decide("tickets", { ticket: { what: { plan: "pro", text: "charged twice" } } });
 if (d.ask) await sendToAPerson(d);   // a person should decide: d.outcome is the best guess, for them to see
@@ -22,18 +20,9 @@ const tickets = ada.model("tickets");
 await tickets.record({ ticket: {...} }, "refund");              // a confirmed outcome: the next case learns from it
 ```
 
-**Where Ada answers is yours to set: no address is built in.** Ada Cloud, the service Glyphh ran, is shut down;
-you point the SDK at where your Ada runs. The address is, in this order:
-
-1. `options.url`: `new Ada({ url: "https://ada.example.com" })`;
-2. the `GLYPHH_ADA_URL` environment variable.
-
-With neither, `new Ada()` throws `AdaError` with code `E_CONFIG`, and its message says both ways; it never falls
-back to a default. (This package keeps no credentials on the machine; the address `glyphh login --url` keeps is
-read by the Python package's `glyphh` command and SDK.) In a browser there is no environment: pass `url`.
-
-The key is made where your Ada runs; it acts in your org, with the clearance it was made with: `options.key`, else
-`GLYPHH_API_KEY`.
+The key is made on the platform's API Keys page (https://platform.glyphh.ai), or by Claude through the Glyphh
+connector; it acts in your org, with the clearance it was made with. `GLYPHH_ADA_URL` moves the address (a local
+server under test); 3.0's `GLYPHH_RUNTIME_URL` and `GLYPHH_RUNTIME_KEY` are still read.
 
 ## From nothing to a decision
 
@@ -115,10 +104,52 @@ SDK 3.0's calls still work: `record`, `query`, `facts`, `probabilities`, `learn`
 decision never waits for input: it says `ask`.
 
 The API and its answers' shapes are in [`contract/contract.json`](https://github.com/glyphh-ai/glyphh/tree/main/contract).
-**5.0 is a breaking change**: the `DEFAULT_URL` export is gone and there is no default address (3.2 to 4.0 called
-Glyphh's own Ada Cloud when none was set), so code that relied on it must set `GLYPHH_ADA_URL` or pass `url`. 4.0
-is Ada alone: see the [changelog](https://github.com/glyphh-ai/glyphh/blob/main/sdk/CHANGELOG.md) for that and for
-what 3.x carried beside it and no longer does.
+
+## Your org's hosted bots
+
+The bots Glyphh hosts for your org are `HostedBots`, on the same API key as Ada, at the Glyphh API
+(https://api.glyphh.ai; GLYPHH_API_URL moves it):
+
+```ts
+import { HostedBots } from "@glyphh-ai/glyphh";
+
+const bots = new HostedBots(); // or new Ada().bots
+await bots.list("inbox"); // search the org's bots
+let run = await bots.run("inbox-cat", "lunch on Friday?", { wait: true }); // until it ends or asks the person
+if (run.status === "needs_input") run = await bots.answer(run, "yes", { wait: true }); // run.question.approval
+await bots.approvals(); // every run waiting on the person
+await bots.wrong(run, "skip", { gate: "worth" }); // a gate called it wrong: learned as a precedent
+await bots.install("news-brief"); // one of the templates Glyphh ships (bots.templates())
+```
+
+## Your local runtime: programs and CLIs
+
+`Runtime` is a client for rrotor, the runtime you install on your own machine (a Docker image, bound to
+`127.0.0.1:7777`; the glyphh plugin's `rrotor` skill installs it from Claude). It is not Ada Cloud: it hosts your
+**programs** (a `glyphh.json` manifest and `program.py`, sandboxed, with a local secrets vault, cron schedules, a
+SQLite database and approvals) and your **CLIs** (a kind of program, `"kind": "cli"`, run one command at a time in
+the same sandbox). Glyphh only grants it a licence; with none it runs as Community.
+
+```ts
+import { Runtime } from "@glyphh-ai/glyphh";
+
+const rt = new Runtime();                          // RROTOR_URL or http://127.0.0.1:7777; RROTOR_TOKEN or ~/.glyphh/rrotor/token
+await rt.deploy({ path: "./daily_sales" });         // the folder's HEAD commit (Node), or { repo, commit, token? }
+let run = await rt.call("daily_sales", "start", { day: "2026-10-30" });
+if (run.status === "needs_approval") run = await rt.approve(run.run_id);   // only on the person's yes
+await rt.setSecret("github", "GH_TOKEN", token);   // kept encrypted on the runtime; never read back
+const out = await rt.runCli("github", ["pr", "list"]);   // out.data.exit_code, stdout, stderr
+```
+
+| | |
+|---|---|
+| `Runtime` | `programs()`, `program(name)`, `deploy({ path, commit? } \| { repo, commit, token? } \| { bundle, commit })`; `call(program, fn, inputs, { version, clearance })`, `resume(runId, answer)`, `approve(runId, approved?)`, `cancel(runId)`, `run(runId)`, `log(runId)`, `approvals()`; `secrets(program)`, `setSecret`, `deleteSecret`; `schedules()`, `pauseSchedule`, `resumeSchedule`; `clis()`, `runCli(cli, args, { stdin, files })`; `licence()`, `setLicence(key)`, `health()` |
+| `Run`, `CliOutput`, `RunInfo`, `Program`, `ProgramVersion`, `Approval`, `Secret`, `Schedule`, `Cli`, `Licence` | The API's answers, typed |
+| `RrotorError` | An `AdaError` too; typed by code: `RrotorAuthError`, `RrotorForbiddenError`, `LocalOnlyError`, `ProgramMissingError`, `FunctionMissingError`, `RunMissingError`, `ScheduleMissingError`, `ManifestError`, `DeployError`, `InputsError`, `RunStateError`, `NotProgramError`, `NotCliError`, `CliDeniedError`, `NotHeadError`, `LicenceError`, `NotInPlanError`; `E_UNREACHABLE` when rrotor is not running |
+
+Reads are sent again while rrotor is unreachable for a moment; a write never is. A self-hosted rrotor is
+`new Runtime({ url: "https://rrotor.example.com", token: "<a runtime key>" })`. Its shapes are in
+[`contract/runtime.json`](https://github.com/glyphh-ai/glyphh/tree/main/contract), apart from Ada's contract.
 
 ## License
 

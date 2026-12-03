@@ -1,28 +1,23 @@
 ---
 name: glyphh-cli
-description: Reach the user's Ada from the shell with the `glyphh` command (pip install glyphh) when the Glyphh connector's ada_* tools are not there, or when a shell command suits better (a file to import or export, many cases from a file, a script, CI). Use for the same work as the ada skill (make, load, tune and ask Ada models) through Bash instead of the connector.
+description: Reach Ada Cloud from the shell with the `glyphh` command (pip install glyphh) when the Glyphh connector's ada_* tools are not there, or when a shell command suits better (a file to import or export, many cases from a file, a script, CI). Use for the same work as the ada skill (make, load, tune and ask Ada models) through Bash instead of the connector.
 ---
 
 # The glyphh command
 
-The same Ada as the connector, through Bash: the one the user runs (for example their rrotor). What a model is and how to build one with the user is the ada
+The same Ada Cloud as the connector, through Bash. What a model is and how to build one with the user is the ada
 skill's; this skill is only how to reach it from the shell. Every command prints the API's own answer as JSON on
 stdout. A refusal is `{"error": {code, message, ...}}` on stderr with exit code 1 (the codes are the ada skill's),
 a usage mistake exits 2. Job progress goes to stderr; `-q` hides it.
 
-## Install, the address and the key
+## Install and the key
 
-- `glyphh --version`; missing: `pipx install glyphh` (or `uv tool install glyphh`, or `pip install glyphh`). It
-  must be 5.0 or later: older versions call a Glyphh host that is shut down.
-- No address is built in. The command finds the user's Ada at `GLYPHH_ADA_URL`, else at the address
-  `glyphh login --url URL` kept beside the key. With neither, every command refuses with `E_CONFIG` and says so:
-  ask the user for the address of where their Ada runs; never guess one.
+- `glyphh --version`; missing: `pipx install glyphh` (or `uv tool install glyphh`, or `pip install glyphh`).
 - `glyphh whoami`. `{"logged_in": false}`: the command needs an API key. Ask the user, in one line, to run
-  `! glyphh login --url <their Ada's address>` themselves and paste a key made where their Ada runs; with the
-  connector, `create_api_key` makes one, shown once, for them to paste. It is checked against that Ada, and the key
-  and the address are kept for the machine. Never ask for the key in the chat and never put it in a command line
-  yourself.
-- `GLYPHH_API_KEY`, when set, wins over the kept key, and `GLYPHH_ADA_URL` over the kept address (CI, a server).
+  `! glyphh login` themselves and paste a key from the platform's API Keys page (https://platform.glyphh.ai); with
+  the connector, `create_api_key` makes one, shown once, for them to paste. It is checked against Ada and kept for
+  the machine. Never ask for the key in the chat and never put it in a command line yourself.
+- `GLYPHH_API_KEY`, when set, wins over the kept key (CI, a server).
 
 ## Commands
 
@@ -48,6 +43,7 @@ A JSON argument is the JSON itself, `@file` for a file's, or `-` for stdin's.
 | `glyphh upgrade NAME [--ada V] [--backtest JOB]` | Another Ada version; backtest first, as the ada skill says |
 | `glyphh export NAME [--to FILE]` | Everything out, written to the file |
 | `glyphh job ID [--wait]`, `glyphh cancel ID`, `glyphh usage`, `glyphh releases` | A job (its stage: what it is doing now); stop a job (SDK 3.7); the plan's use this month; every Ada version |
+| `glyphh bot ...` | Bots (SDK 3.8; their gates SDK 3.9: per-item batches, `outcome`, `gates`, `report`, `pause`/`resume`): the glyphh-bots skill says how, and which gate suits which job |
 
 Jobs (import, learn, backtest, settings, spec, upgrade, export) are waited for; `--no-wait` answers the job at once,
 and `glyphh job ID --wait` waits for it later. Read the JSON and tell the user what it means in plain words, as the
