@@ -6,7 +6,11 @@ Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace'
 
 The plugin is the 1.22.0 plugin restored. Glyphh runs again at `api.glyphh.ai`, `ada.glyphh.ai` and
 `platform.glyphh.ai`, so the cuts of 2.x and 3.x are undone: the account and panel, Ada Cloud, the glyphh command,
-Glyphh bots, your glyphh, rrotor, pipelines and the graph, and publishing are all back as they were in 1.22.0.
+your glyphh, rrotor, pipelines and the graph, and publishing are all back as they were in 1.22.0.
+
+Bots are not brought back: Glyphh bots were removed on 2026-12-03. The `glyphh-bots` skill and every mention of
+bots and `glyphh bot` in the other skills, the README and the plugin's description are gone; the 1.x entries below
+describe them as they were.
 
 The pinned rrotor is 0.11.0. It is open source and needs no licence key, and it no longer carries the built-in
 `glyphh_bot`.

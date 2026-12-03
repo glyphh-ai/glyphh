@@ -5,9 +5,14 @@ Both packages carry one version; a tag `sdk-v<version>` publishes both.
 ## 6.0.0 — 2026-12-03
 
 The 3.14.0 SDKs again: Glyphh runs again at `api.glyphh.ai` and `ada.glyphh.ai`, so the cuts of 4.0.0 (Ada only) and
-5.0.0 (no built-in address) are undone. Ada Cloud (`https://ada.glyphh.ai`) is the default address once more, and
-`glyphh.bots` and `glyphh bot` are back. A major version because it brings back what 4.0.0 and 5.0.0 removed and
-changes the default those releases set.
+5.0.0 (no built-in address) are undone, all but bots. Ada Cloud (`https://ada.glyphh.ai`) is the default address
+once more. A major version because it brings back what 4.0.0 and 5.0.0 removed and changes the default those
+releases set.
+
+Bots are not brought back: Glyphh bots were removed on 2026-12-03. `glyphh.bots` and its example bots, the
+`glyphh bot` command, hosted bots (`HostedBots`, `HostedBot`, `BotInfo`, `BotRun`, `BotTemplate`,
+`DEFAULT_API_URL`, `Ada().bots` / `new Ada().bots` and `glyphh bots`) and the `api` extra are not in either package;
+the 3.8.0 to 3.14.0 entries below describe them as they were.
 
 ## 3.14.0 — 2026-11-22
 
