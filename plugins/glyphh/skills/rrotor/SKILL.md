@@ -122,29 +122,35 @@ always on). Only the org's admin may make, resize, start, stop or delete it; any
 
 When the person asks to "host a rrotor", "make a rrotor on Glyphh", or to see or change their hosted one, use the
 account mod's `glyphh_hosting` tool (it needs the sign-in: call `glyphh_login` first if it answers `signed_out`).
-Every answer is JSON with `text` (say it plainly), `isError`, `state`, and `url` or `rrotor` when there is one:
+Every answer is JSON with `text` (say it plainly), `isError`, `state`, `next` (the exact call to make next, or null
+once it is done), and `url`, `mcp_url` or `rrotor` when there is one. None of these answers is a failure: follow `next`.
 
-1. `{action: "show"}` first: whether the org has one, and the hosted plans with their prices.
-2. Before creating, **say plainly that it costs money**: name the plan the size is sold on and its monthly price (from
-   `show`), that it is charged to the org's card on file (prorated against the plan it has) or through a checkout, and
-   that the plan stays until it is changed in Billing. Ask which size (micro is the cheapest) and, if they care, the
-   address (`<slug>`: 3 to 40 of a-z, 0-9 and -; left out, the server makes it from the org's name). Wait for a clear
-   yes. Never pass `agreed: true` without one; the tool answers `agreement_needed` until you do.
-3. `{action: "create", size, slug?, agreed: true}`. It moves the org to the plan first; `state: "checkout"` means the
-   org has no subscription yet: the checkout page is open in the browser pane (else give the person `url`); once they
-   say it is paid, call create again. `state: "created"`: it is made and added to Claude Code as the MCP server
-   `rrotor-<slug>` at `https://<slug>.glyphh.app/mcp` (user scope, no token). Tell the person to open `/mcp` and sign
-   in to `rrotor-<slug>` through Glyphh; its tools are then `mcp__rrotor-<slug>__*`, the same tools this skill
-   describes for the local rrotor. If the answer says to connect it themselves, give them that one command.
-4. `{action: "resize", size, agreed: true}`: another hosted plan, prorated, and the machine with it (Fly restarts it).
-   It also changes what the org pays: say the new plan's price and get a yes first, as for create.
-5. `{action: "start"}`, `{action: "stop"}`: stopped, its running time stops counting but its volume is still charged,
+1. To make one, call `{action: "create"}` straight away. Do not ask for a size or a slug: the size left out is the one
+   the org's plan sells, else micro; the slug left out, the server makes it from the org's name. Pass them only if the
+   person named them.
+2. It answers `state: "agreement_needed"` with exactly what will happen and what it costs ("Will make
+   acme.glyphh.app on Hosted Micro, $29.99/month, charged to the card on file."). **Say that to the person and wait
+   for a clear yes.** Then call `next` exactly as given (`{action: "create", size, slug?, agreed: true}`). Never pass
+   `agreed: true` without a yes.
+3. `state: "checkout"`: the org has no subscription yet; the checkout page is open in the browser pane (else give the
+   person `url`). Once they say it is paid, call `next`. `state: "exists"`: the org has one already (one an org); say
+   its address and `mcp_url`. `state: "size_needed"`: a size asked is not sold; `next` is the call with the default.
+   `state: "hosting_off"`: Glyphh is not selling hosting now; say so.
+4. `state: "created"`: it is made, waited for until it answers at its address (up to about 2 minutes; `running` says
+   whether it does yet, and if not, `next` is `show` to call in a minute), and added to Claude Code as the MCP server
+   `rrotor-<slug>` at `mcp_url` (`https://<slug>.glyphh.app/mcp`, user scope, no token). Tell the person to open `/mcp`
+   and sign in to `rrotor-<slug>` through Glyphh; its tools are then `mcp__rrotor-<slug>__*`, the same tools this
+   skill describes for the local rrotor. If the answer says to connect it themselves, give them that one command.
+   `{action: "show"}` says plainly whether the org has one, its state and address, and how to make one.
+5. `{action: "resize", size}`: another hosted plan, prorated, and the machine with it (Fly restarts it). It also
+   changes what the org pays: it answers `agreement_needed` with the new price; get a yes, then call `next`.
+6. `{action: "start"}`, `{action: "stop"}`: stopped, its running time stops counting but its volume is still charged,
    and a request at its address starts it again.
-6. `{action: "delete", confirm}`: deleting takes its programs, data, volume and snapshots for good. Ask the person to
+7. `{action: "delete", confirm}`: deleting takes its programs, data, volume and snapshots for good. Ask the person to
    type its slug, and pass exactly what they typed as `confirm`; never fill it in yourself. Deleted, it leaves Claude
    Code; the hosted plan stays until they change it (`/glyphh billing`), so say that.
 
-The person can do the same themselves with `/glyphh host` (`show`, `create [<slug>] <size>`, `resize <size>`,
+The person can do the same themselves with `/glyphh host` (`show`, `create [<slug>] [<size>]`, `resize <size>`,
 `start`, `stop`, `delete <slug>`). Refusals come back in the server's words: `E_FORBIDDEN` (not the org's admin),
 `E_CONFLICT` (one already, or the slug taken), `E_UNAVAILABLE` `hosting_off` (Glyphh is not selling hosting right
 now). A hosted rrotor needs no `rrotor.sh`: no container, no local token, no `link` (it is linked by Glyphh).

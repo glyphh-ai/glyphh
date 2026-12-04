@@ -104,20 +104,18 @@ async function start($: EngineInterface) {
     await $.tool.register({
       name: 'glyphh_hosting',
       description:
-        "The org's Glyphh-hosted rrotor, run by Glyphh at https://<slug>.glyphh.app (one an org, on a paid monthly hosted " +
-        'plan: Hosted Micro, Small, Standard or Performance). action show: it and the hosted plans with their prices. ' +
-        "create {slug?, size}: moves the org to the size's plan (the card on file, or a checkout page it opens: then ask " +
-        'again once paid), makes it, and connects it in Claude Code as rrotor-<slug> (signed in through Glyphh at /mcp). ' +
-        'resize {size}: another hosted plan, prorated; Fly restarts it. start, stop. delete {confirm}: only with its slug ' +
-        'typed by the person, never filled in by you. create and resize cost money: say the plan and its monthly price ' +
-        'and get a yes first, then pass agreed: true. Use when the person asks to host a rrotor, make a rrotor on Glyphh, ' +
-        'or show, resize, start, stop or delete their hosted rrotor.',
+        "The org's rrotor hosted by Glyphh at <slug>.glyphh.app. To make one: call create; it answers what it costs; " +
+        'after the person says yes, call create again with agreed: true. Size and slug are optional (the size defaults to ' +
+        "the one the org's plan sells, else micro; the slug to the org's name): never ask for them. Every answer has " +
+        'state and text (say it); unless it is done, next is the exact call to make next: make it as given. Also: show, ' +
+        'resize {size} (costs money too: same yes, then agreed: true), start, stop, delete {confirm: the slug the person ' +
+        'typed, never filled in by you}.',
       inputSchema: {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['show', 'create', 'resize', 'start', 'stop', 'delete'] },
-          slug: { type: 'string', description: 'create: its address, <slug>.glyphh.app; left out, made from the org name' },
-          size: { type: 'string', enum: ['micro', 'small', 'standard', 'performance'], description: 'create and resize' },
+          slug: { type: 'string', description: "create, optional: its address, <slug>.glyphh.app; left out, made from the org's name" },
+          size: { type: 'string', enum: ['micro', 'small', 'standard', 'performance'], description: "create (optional: the plan's size, else micro) and resize" },
           confirm: { type: 'string', description: 'delete: its slug, exactly as the person typed it' },
           agreed: { type: 'boolean', description: 'create and resize: the person said yes to the plan and its monthly price' },
         },
