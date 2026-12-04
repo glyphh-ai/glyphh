@@ -2,6 +2,18 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 4.3.0 — 2026-12-03
+
+rrotor kept up to date.
+
+- **rrotor 1.1.1** is the pinned release (`update` moves a local rrotor to it).
+- **`/glyphh update`**: this machine's rrotor updated to the pinned release, answered in a line. It is the command the
+  platform's Runtimes page gives beside a local rrotor on an older version.
+- **Auto update for the local rrotor**, off by default: `rrotor.sh auto-update on` keeps the setting in
+  `~/.glyphh/rrotor/install.env`; then each Claude Code session start runs `rrotor.sh auto` in the background, which
+  updates rrotor when it runs and is behind the pinned release (never a developer's own `--image`), and does nothing
+  otherwise. `auto-update off` turns it off.
+
 ## 4.2.1 — 2026-12-03
 
 Claude's **`glyphh_hosting`** tool is made hard to fail. Asked on a phone to make a hosted Micro rrotor, Claude got a

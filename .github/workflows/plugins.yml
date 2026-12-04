@@ -70,3 +70,17 @@ jobs:
           test -z "$(echo '{}' | GLYPHH_HOME="$RUNNER_TEMP/none" python3 hooks/glyphh_context.py session)"
           mkdir -p "$RUNNER_TEMP/glyphh-home" && echo '{"install_id":"i","token":"t"}' > "$RUNNER_TEMP/glyphh-home/install.json"
           test -z "$(echo '{"prompt":"hi"}' | GLYPHH_HOME="$RUNNER_TEMP/glyphh-home" GLYPHH_SERVER_URL=http://127.0.0.1:9 python3 hooks/glyphh_context.py prompt)"
+      - name: "glyphh: the local rrotor's auto update is a setting, and does nothing while off or not installed"
+        working-directory: plugins/glyphh
+        run: |
+          s=skills/rrotor/scripts/rrotor.sh
+          export GLYPHH_HOME="$RUNNER_TEMP/auto-home"
+          sh -n "$s"
+          sh "$s" auto | grep -q '"why": "auto update is off"'
+          sh "$s" auto-update on | grep -q '"auto_update": "on"'
+          grep -qx 'AUTO_UPDATE=on' "$GLYPHH_HOME/rrotor/install.env"
+          sh "$s" auto | grep -q '"why": "not installed"'
+          ! sh "$s" auto-update maybe
+          python3 -c 'import sys; sys.path.insert(0, "hooks"); import glyphh_context as g; assert g.auto_update_rrotor()'
+          sh "$s" auto-update off | grep -q '"auto_update": "off"'
+          python3 -c 'import sys; sys.path.insert(0, "hooks"); import glyphh_context as g; assert not g.auto_update_rrotor()'

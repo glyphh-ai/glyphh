@@ -109,7 +109,18 @@ It pulls the pinned release, makes the container again on the same volume, port 
 schedule, secret and app stays), drops any developer `--image` override, waits for it to answer and links it again.
 The answer says `from` and `to`. Then say that Claude Code loads rrotor's tools again at `/mcp` or its next start:
 the session that ran the update still holds the old tool list. The Account section of `/glyphh` shows the same:
-"Update to <version>" beside this machine's rrotor, with **update** doing exactly this.
+"Update to <version>" beside this machine's rrotor, with **update** doing exactly this, and `/glyphh update` does it
+from the prompt (the platform's Runtimes page gives that command beside a local rrotor on an older version).
+
+When the person wants it kept up to date by itself:
+
+```sh
+sh "${CLAUDE_SKILL_DIR}/scripts/rrotor.sh" auto-update on
+```
+
+Then each Claude Code session start updates it in the background when it is behind the release this plugin pins
+(never a developer's own `--image`); `auto-update off` turns it off. It is off until asked: an update restarts the
+container, which stops runs in flight.
 
 ## A rrotor hosted by Glyphh
 

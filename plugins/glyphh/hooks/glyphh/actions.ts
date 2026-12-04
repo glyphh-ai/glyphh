@@ -71,25 +71,30 @@ export const linkLocalRrotor = (gh: Host) =>
 
 const UPDATE_WAIT_MS = 10 * 60 * 1000 // a pull of the image over a slow line
 
-/** The Account section's update: the rrotor skill's script pulls the release this plugin pins and makes the
- *  container again on its volume, then links it; the script's one JSON line becomes the panel's word. */
+/** The rrotor skill's script pulls the release this plugin pins and makes the container again on its volume, then
+ *  links it; its one JSON line, in words. */
+export async function runRrotorUpdate(gh: Host): Promise<{ ok: boolean; text: string }> {
+  const script = `${gh.pluginRoot}/skills/rrotor/scripts/rrotor.sh`
+  const r = await gh.process.run(['sh', script, 'update'], { timeoutMs: UPDATE_WAIT_MS })
+  let out: Json = {}
+  try {
+    out = JSON.parse(r.stdout.trim().split('\n').pop() ?? '{}') as Json
+  } catch {
+    out = {}
+  }
+  if (r.exitCode !== 0 || out.ok !== true) {
+    return { ok: false, text: `rrotor was not updated: ${String(out.error ?? r.stdout.trim() ?? '').slice(0, 300) || `the script exited ${r.exitCode}`}` }
+  }
+  const from = out.from ? ` from ${String(out.from)}` : ''
+  return { ok: true, text: `rrotor updated${from} to ${String(out.to ?? '')}. Claude Code loads its tools again at /mcp or its next start.` }
+}
+
+/** The Account section's update: the script's answer becomes the panel's word. */
 export const updateRrotor = (gh: Host) =>
   act(gh, undefined, async () => {
     try {
-      const script = `${gh.pluginRoot}/skills/rrotor/scripts/rrotor.sh`
-      const r = await gh.process.run(['sh', script, 'update'], { timeoutMs: UPDATE_WAIT_MS })
-      let out: Json = {}
-      try {
-        out = JSON.parse(r.stdout.trim().split('\n').pop() ?? '{}') as Json
-      } catch {
-        out = {}
-      }
-      if (r.exitCode !== 0 || out.ok !== true) {
-        await say(gh, `rrotor was not updated: ${String(out.error ?? r.stdout.trim() ?? '').slice(0, 300) || `the script exited ${r.exitCode}`}`, true)
-        return
-      }
-      const from = out.from ? ` from ${String(out.from)}` : ''
-      await say(gh, `rrotor updated${from} to ${String(out.to ?? '')}. Claude Code loads its tools again at /mcp or its next start.`)
+      const done = await runRrotorUpdate(gh)
+      await say(gh, done.text, !done.ok)
     } finally {
       await loadRrotor(gh)
     }

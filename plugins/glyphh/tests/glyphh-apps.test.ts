@@ -239,5 +239,5 @@ test('publish: signed out, the command asks for the sign-in first', async () => 
 
 test('/glyphh artifacts is not a command: the usage line names apps', async () => {
   const w = await signedInHost()
-  expect((await glyphhCommand(w.gh, 'artifacts')).text).toBe('Usage: /glyphh [login | logout | account | org | plan | billing | apps | publish <file> | link | host ...]')
+  expect((await glyphhCommand(w.gh, 'artifacts')).text).toBe('Usage: /glyphh [login | logout | account | org | plan | billing | apps | publish <file> | link | update | host ...]')
 })
