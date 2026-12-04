@@ -2,6 +2,31 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 4.2.0 — 2026-12-03
+
+Your organisation's **Glyphh-hosted rrotor** (`https://<slug>.glyphh.app`, run by Glyphh on Fly; the server's
+`docs/specs/hosting.md`) from the plugin, as the platform and the connector do:
+
+- **`/glyphh host`** (`show`, `create [<slug>] <size>`, `resize <size>`, `start`, `stop`, `delete <slug>`) and Claude's
+  **`glyphh_hosting`** tool, both in `hooks/glyphh/hosting.ts`, on the install's sign-in and the same API client.
+  `show` reads `GET /v1/hosting/rrotor` and the hosted plans with their monthly prices from `GET /v1/plans` (Hosted
+  Micro $29.99, Small $99, Standard $199, Performance $399).
+- **Create** moves the org to the size's hosted plan first (`POST /v1/billing/plan` with the card on file; an org not
+  subscribed yet gets Stripe Checkout opened in the browser pane, `POST /v1/billing/checkout`, and creates once it is
+  paid), then makes it (`POST /v1/hosting/rrotor`) and adds it to Claude Code as the self-hosted rrotor is added:
+  `claude mcp add --transport http --scope user rrotor-<slug> https://<slug>.glyphh.app/mcp`, with no token, its
+  people signing in through Glyphh at `/mcp`.
+- **Resize** (`POST /v1/hosting/rrotor/resize`, prorated), **start** and **stop**; **delete** only with its slug typed
+  again (`DELETE /v1/hosting/rrotor?confirm=<slug>`), which also removes `rrotor-<slug>` from Claude Code and says the
+  hosted plan stays until it is changed in Billing.
+- The tool refuses create and resize until Claude passes `agreed: true`, the person's yes to the plan's monthly price,
+  and delete unless `confirm` is the slug. With `GLYPHH_RROTOR=0` neither the command nor the tool is there.
+
+The **rrotor** skill has a new section, "A rrotor hosted by Glyphh": asked to "host a rrotor" or "make a rrotor on
+Glyphh", Claude uses `glyphh_hosting`, says plainly that it costs money (a paid monthly plan, its price) and waits for
+a yes before it creates or resizes. The README lists the commands and the `claude mcp` calls the mod now makes. The
+hook's User-Agent is `glyphh-hook/4.2.0`.
+
 ## 4.1.0 — 2026-12-03
 
 The pinned rrotor is 1.1.0 (`ghcr.io/glyphh-ai/rrotor:1.1.0`), in the rrotor skill's script (`PINNED_VERSION`) and

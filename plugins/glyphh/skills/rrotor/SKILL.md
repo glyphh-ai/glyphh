@@ -1,6 +1,6 @@
 ---
 name: rrotor
-description: Install, update, start and connect rrotor, the local Glyphh runtime that hosts the person's programs, CLIs and apps in a container on their machine, and drive it from Claude Code (deploy, call, approvals, secrets, schedules, triggers and hooks, the dead letter, CLIs and agents, connections to outside MCP servers, publishing, reviews by the admin, revoking and purging a program, each program's DuckDB tables, the data catalog, lineage and the access plan, the rules every run is held to, the licence, and the Ada models rrotor keeps itself). Use when the person asks to install, set up or update rrotor or "the runtime", to run a program or a CLI locally in a sandbox, to schedule a program or have it run on an event or a webhook, to connect a program to an MCP server or a Glyphh-managed app, to approve or reject a change waiting for review, to say who may read which data or call which program on their rrotor, to set the rules runs are held to, to see whether a licence is held, to make or ask an Ada model on their rrotor, or when rrotor's tools (programs_list, program_call, cli_run, app_publish, duck_query, ada_decide, connections_list, ...) are missing, some of them are missing (an older rrotor: update it), or rrotor is not answering. Ada models in Ada Cloud are the ada skill's.
+description: Install, update, start and connect rrotor, the local Glyphh runtime that hosts the person's programs, CLIs and apps in a container on their machine, and drive it from Claude Code (deploy, call, approvals, secrets, schedules, triggers and hooks, the dead letter, CLIs and agents, connections to outside MCP servers, publishing, reviews by the admin, revoking and purging a program, each program's DuckDB tables, the data catalog, lineage and the access plan, the rules every run is held to, the licence, and the Ada models rrotor keeps itself). Use when the person asks to install, set up or update rrotor or "the runtime", to run a program or a CLI locally in a sandbox, to schedule a program or have it run on an event or a webhook, to connect a program to an MCP server or a Glyphh-managed app, to approve or reject a change waiting for review, to say who may read which data or call which program on their rrotor, to set the rules runs are held to, to see whether a licence is held, to make or ask an Ada model on their rrotor, to host a rrotor, make a rrotor on Glyphh, or show, resize, start, stop or delete their Glyphh-hosted rrotor (`<slug>.glyphh.app`, a paid monthly plan), or when rrotor's tools (programs_list, program_call, cli_run, app_publish, duck_query, ada_decide, connections_list, ...) are missing, some of them are missing (an older rrotor: update it), or rrotor is not answering. Ada models in Ada Cloud are the ada skill's.
 ---
 
 # rrotor, the local runtime
@@ -110,6 +110,44 @@ schedule, secret and app stays), drops any developer `--image` override, waits f
 The answer says `from` and `to`. Then say that Claude Code loads rrotor's tools again at `/mcp` or its next start:
 the session that ran the update still holds the old tool list. The Account section of `/glyphh` shows the same:
 "Update to <version>" beside this machine's rrotor, with **update** doing exactly this.
+
+## A rrotor hosted by Glyphh
+
+The same rrotor can run on Glyphh instead of the person's machine: one an organisation, run by Glyphh on Fly at
+`https://<slug>.glyphh.app` (its apps, its MCP at `/mcp`, its REST API), its people signing in through Glyphh, its
+`/data` volume snapshotted daily and kept 5 days. **It costs money**: it needs one of the paid monthly hosted plans,
+listed with their prices by `GET /v1/plans` (now Hosted Micro $29.99, Hosted Small $99, Hosted Standard $199 and Hosted
+Performance $399 a month; micro and small stop when idle and start on the next request, standard and performance are
+always on). Only the org's admin may make, resize, start, stop or delete it; anyone in the org may see it.
+
+When the person asks to "host a rrotor", "make a rrotor on Glyphh", or to see or change their hosted one, use the
+account mod's `glyphh_hosting` tool (it needs the sign-in: call `glyphh_login` first if it answers `signed_out`).
+Every answer is JSON with `text` (say it plainly), `isError`, `state`, and `url` or `rrotor` when there is one:
+
+1. `{action: "show"}` first: whether the org has one, and the hosted plans with their prices.
+2. Before creating, **say plainly that it costs money**: name the plan the size is sold on and its monthly price (from
+   `show`), that it is charged to the org's card on file (prorated against the plan it has) or through a checkout, and
+   that the plan stays until it is changed in Billing. Ask which size (micro is the cheapest) and, if they care, the
+   address (`<slug>`: 3 to 40 of a-z, 0-9 and -; left out, the server makes it from the org's name). Wait for a clear
+   yes. Never pass `agreed: true` without one; the tool answers `agreement_needed` until you do.
+3. `{action: "create", size, slug?, agreed: true}`. It moves the org to the plan first; `state: "checkout"` means the
+   org has no subscription yet: the checkout page is open in the browser pane (else give the person `url`); once they
+   say it is paid, call create again. `state: "created"`: it is made and added to Claude Code as the MCP server
+   `rrotor-<slug>` at `https://<slug>.glyphh.app/mcp` (user scope, no token). Tell the person to open `/mcp` and sign
+   in to `rrotor-<slug>` through Glyphh; its tools are then `mcp__rrotor-<slug>__*`, the same tools this skill
+   describes for the local rrotor. If the answer says to connect it themselves, give them that one command.
+4. `{action: "resize", size, agreed: true}`: another hosted plan, prorated, and the machine with it (Fly restarts it).
+   It also changes what the org pays: say the new plan's price and get a yes first, as for create.
+5. `{action: "start"}`, `{action: "stop"}`: stopped, its running time stops counting but its volume is still charged,
+   and a request at its address starts it again.
+6. `{action: "delete", confirm}`: deleting takes its programs, data, volume and snapshots for good. Ask the person to
+   type its slug, and pass exactly what they typed as `confirm`; never fill it in yourself. Deleted, it leaves Claude
+   Code; the hosted plan stays until they change it (`/glyphh billing`), so say that.
+
+The person can do the same themselves with `/glyphh host` (`show`, `create [<slug>] <size>`, `resize <size>`,
+`start`, `stop`, `delete <slug>`). Refusals come back in the server's words: `E_FORBIDDEN` (not the org's admin),
+`E_CONFLICT` (one already, or the slug taken), `E_UNAVAILABLE` `hosting_off` (Glyphh is not selling hosting right
+now). A hosted rrotor needs no `rrotor.sh`: no container, no local token, no `link` (it is linked by Glyphh).
 
 ## Using it
 

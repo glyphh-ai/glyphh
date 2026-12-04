@@ -7,7 +7,9 @@ import type { EngineInterface, On, RenderSurface } from 'claude-code'
 
 import type { AppsView, AuthState, GlyphhNote, GlyphhSection, Json } from '../../types'
 import { FIRST_VIEW } from './apps'
+import { initAccount } from './account'
 import { glyphhCommand, startGlyphh } from './command'
+import { hostingTool, type HostingInput } from './hosting'
 import { rrotorShown } from './shelved'
 import type { Host } from './host'
 import { InlineSignIn } from './inline'
@@ -81,8 +83,8 @@ async function start($: EngineInterface) {
   await startGlyphh(host($))
   // Apps and publish only while rrotor is shown (./shelved; it is unless GLYPHH_RROTOR=0).
   const shown = await rrotorShown(host($))
-  const description = shown ? 'Glyphh: sign in, account, org, plan, billing, apps, publish' : 'Glyphh: sign in, account, org, plan, billing'
-  const argumentHint = shown ? '[section | signin | signout | publish <file>]' : '[section | signin | signout]'
+  const description = shown ? 'Glyphh: sign in, account, org, plan, billing, apps, publish, hosted rrotor' : 'Glyphh: sign in, account, org, plan, billing'
+  const argumentHint = shown ? '[section | signin | signout | publish <file> | host ...]' : '[section | signin | signout]'
   await $.command
     .register({ name: 'glyphh', description, argumentHint })
     .catch(() => $.command.register({ name: 'glyphh-account', description }))
@@ -97,6 +99,33 @@ async function start($: EngineInterface) {
     inputSchema: { type: 'object', properties: {} },
     isDeferred: false,
   })
+  // The org's Glyphh-hosted rrotor (./hosting), while rrotor is shown.
+  if (shown) {
+    await $.tool.register({
+      name: 'glyphh_hosting',
+      description:
+        "The org's Glyphh-hosted rrotor, run by Glyphh at https://<slug>.glyphh.app (one an org, on a paid monthly hosted " +
+        'plan: Hosted Micro, Small, Standard or Performance). action show: it and the hosted plans with their prices. ' +
+        "create {slug?, size}: moves the org to the size's plan (the card on file, or a checkout page it opens: then ask " +
+        'again once paid), makes it, and connects it in Claude Code as rrotor-<slug> (signed in through Glyphh at /mcp). ' +
+        'resize {size}: another hosted plan, prorated; Fly restarts it. start, stop. delete {confirm}: only with its slug ' +
+        'typed by the person, never filled in by you. create and resize cost money: say the plan and its monthly price ' +
+        'and get a yes first, then pass agreed: true. Use when the person asks to host a rrotor, make a rrotor on Glyphh, ' +
+        'or show, resize, start, stop or delete their hosted rrotor.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['show', 'create', 'resize', 'start', 'stop', 'delete'] },
+          slug: { type: 'string', description: 'create: its address, <slug>.glyphh.app; left out, made from the org name' },
+          size: { type: 'string', enum: ['micro', 'small', 'standard', 'performance'], description: 'create and resize' },
+          confirm: { type: 'string', description: 'delete: its slug, exactly as the person typed it' },
+          agreed: { type: 'boolean', description: 'create and resize: the person said yes to the plan and its monthly price' },
+        },
+        required: ['action'],
+      },
+      isDeferred: false,
+    })
+  }
 }
 
 export function registerGlyphh(on: On) {
@@ -116,6 +145,16 @@ export function registerGlyphh(on: On) {
     if (a.status === 'in') return { result: JSON.stringify({ state: 'signed_in', email: m ? userOf(m).email : undefined }) }
     if (a.status === 'pending') return { result: JSON.stringify({ state: 'pending', user_code: a.user_code, url: a.verification_uri_complete }) }
     return { result: JSON.stringify({ state: 'signed_out', error: a.error }) }
+  })
+  // glyphh_hosting: the org's hosted rrotor (./hosting), answered as JSON: {text, isError, state, url?, rrotor?}.
+  on('tool.call', { tool: 'mcp__glyphh__glyphh_hosting' }, async ($, e) => {
+    const gh = host($)
+    if ((await read($, auth)).status !== 'in') await initAccount(gh, true).catch(() => undefined)
+    if ((await read($, auth)).status !== 'in') {
+      return { result: JSON.stringify({ state: 'signed_out', isError: true, text: 'Sign in to Glyphh first (the glyphh_login tool).' }) }
+    }
+    const r = await hostingTool(gh, (e.input ?? {}) as Partial<HostingInput>, (await gh.surface()) ?? undefined)
+    return { result: JSON.stringify(r) }
   })
   // The inline sign-in, in place of the tool's result row and of
   // /glyphh login's reply row.

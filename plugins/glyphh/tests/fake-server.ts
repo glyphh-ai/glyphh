@@ -106,6 +106,10 @@ function newState() {
     reads: 1234,
     /** /v1/me's `cloud.ada`: the Ada host's GET /v1/ada for the org (null: a server without it). */
     ada: ADA as Json | null,
+    /** GLYPHH_HOSTING: hosted plans listed and sold, a hosted rrotor made and started. */
+    hosting: false,
+    /** The org's hosted rrotor (GET /v1/hosting/rrotor's `rrotor`); null: none. */
+    hosted: null as Json | null,
   }
 }
 
@@ -134,8 +138,24 @@ export const PLANS = [
   plan('Enterprise', null, 'year', null, null, null),
 ]
 
+/** The hosted plans (server/docs/specs/hosting.md), listed only with hosting on (`s.hosting`). */
+const hostedPlan = (name: string, price_cents: number, hosted_size: string) => ({ ...plan(name, price_cents, 'month', 1000000, 5000000, 200), hosted_size })
+export const HOSTED_PLANS = [
+  hostedPlan('Hosted Micro', 2999, 'micro'),
+  hostedPlan('Hosted Small', 9900, 'small'),
+  hostedPlan('Hosted Standard', 19900, 'standard'),
+  hostedPlan('Hosted Performance', 39900, 'performance'),
+]
+const SIZE_SAID: Record<string, string> = {
+  micro: '1 shared CPU, 1 GB, 5 GB volume, stops when idle',
+  small: '1 shared CPU, 1 GB, 10 GB volume, stops when idle',
+  standard: '2 shared CPUs, 2 GB, 20 GB volume, always on',
+  performance: '2 performance CPUs, 4 GB, 40 GB volume, always on',
+}
+const sizeView = (size: string) => ({ size, plan: `Hosted ${size[0]!.toUpperCase()}${size.slice(1)}`, said: SIZE_SAID[size] })
+
 const meOf = (s: State) => {
-  const p = PLANS.find(x => x.name === s.plan) ?? PLANS[0]!
+  const p = [...PLANS, ...HOSTED_PLANS].find(x => x.name === s.plan) ?? PLANS[0]!
   const max = p.cloud.requests_per_month
   return {
     id: 'u1',
@@ -176,6 +196,7 @@ async function route(s: State, c: Call): Promise<{ status: number; body: unknown
     .replace(/\/v1\/apps\/[^/]+\/(approve|reject|retire)$/, '/v1/apps/:id/$1')}`
   const id = decodeURIComponent(c.path.split('/').pop() ?? '')
   if (key.startsWith('GET /v1/apps') || key.startsWith('POST /v1/apps/')) return appsRoute(s, c, key, ok)
+  if (c.path.startsWith('/v1/hosting/')) return hostingRoute(s, c, key, ok)
   switch (key) {
     case 'POST /v1/device/code':
       return ok({ device_code: 'dc-1', user_code: 'ABCD-EFGH', verification_uri: 'https://glyphh.test/v1/device', verification_uri_complete: 'https://glyphh.test/v1/device?code=ABCD-EFGH', interval: 5, expires_in: 600 })
@@ -219,7 +240,7 @@ function adminRoute(s: State, c: Call, key: string, id: string, ok: (b?: unknown
       return ok({ id: 'inv-1', link: 'https://glyphh.test/join?t=abc' })
     }
     case 'DELETE /v1/org/invites/:id': s.invites = s.invites.filter(i => i.id !== id); return ok()
-    case 'GET /v1/plans': return ok(PLANS)
+    case 'GET /v1/plans': return ok(s.hosting ? [...PLANS, ...HOSTED_PLANS] : PLANS)
     case 'POST /v1/billing/checkout': return checkout(s, c, ok)
     case 'POST /v1/billing/portal': return ok({ url: 'https://billing.stripe.test/p1' })
     case 'POST /v1/billing/plan': return changePlan(s, c, ok)
@@ -289,6 +310,46 @@ function checkout(s: State, c: Call, ok: (b?: unknown) => { status: number; body
   if (p && !p.self_serve) return refuse(422, 'E_INVALID', 'Enterprise is by contract: talk to us at sales@glyphh.ai.', { reason: 'not_self_serve' })
   if (s.billingStatus === 'active') return refuse(409, 'E_CONFLICT', 'Your org is already subscribed: change plan instead.', { reason: 'subscribed' })
   return ok({ url: 'https://checkout.stripe.test/c1' })
+}
+
+// The hosted rrotor (server/docs/specs/hosting.md, "The API"): anyone in the org reads it, the admin changes it;
+// one an org, on a hosted plan; delete only with its slug as `confirm`.
+function hostingRoute(s: State, c: Call, key: string, ok: (b?: unknown) => { status: number; body: unknown }) {
+  const planSize = HOSTED_PLANS.find(p => p.name === s.plan)?.hosted_size ?? null
+  if (key === 'GET /v1/hosting/rrotor') {
+    return ok({ on: s.hosting, plan_size: planSize, sizes: HOSTED_PLANS.map(p => sizeView(p.hosted_size)), rrotor: s.hosted && { ...s.hosted, plan_size: planSize } })
+  }
+  if (s.role !== 'admin') return refuse(403, 'E_FORBIDDEN', "Only your org's admin can do that.")
+  if (key === 'POST /v1/hosting/rrotor') {
+    if (!s.hosting) return refuse(503, 'E_UNAVAILABLE', 'Hosting is off.', { reason: 'hosting_off' })
+    if (s.hosted) return refuse(409, 'E_CONFLICT', 'Your org has a hosted rrotor already.', { reason: 'exists' })
+    if (!planSize) return refuse(403, 'E_NOT_IN_PLAN', 'A hosted rrotor needs a hosted plan.', { reason: 'hosting' })
+    const slug = String(c.body.slug ?? s.orgName.toLowerCase())
+    if (slug === 'taken') return refuse(409, 'E_CONFLICT', 'taken.glyphh.app is taken.', { reason: 'slug' })
+    s.hosted = {
+      id: 'h1', slug, address: `https://${slug}.glyphh.app`, size: sizeView(planSize), volume_gb: 5, snapshot_days: 5, state: 'started',
+      runtime_id: 'rt-h1', linked: null, version: null, region: 'iad', month: '2026-12', month_seconds: 0, month_cents: 0, created_at: '2026-12-03T12:00:00Z',
+    }
+    return { status: 201, body: { ...s.hosted, plan_size: planSize } }
+  }
+  if (!s.hosted) return refuse(404, 'E_NOT_FOUND', 'Your org has no hosted rrotor.', { reason: 'no_rrotor' })
+  switch (key) {
+    case 'POST /v1/hosting/rrotor/resize': {
+      const p = HOSTED_PLANS.find(x => x.name === c.body.plan)
+      if (!p) return refuse(422, 'E_INVALID', 'Not a hosted plan.', { reason: 'plan' })
+      if (s.billingStatus !== 'active') return refuse(409, 'E_CONFLICT', "Your org isn't subscribed: start with checkout.", { reason: 'not_subscribed' })
+      s.plan = p.name
+      s.hosted = { ...s.hosted, size: sizeView(p.hosted_size), state: 'started' }
+      return ok({ ...s.hosted, plan_size: p.hosted_size })
+    }
+    case 'POST /v1/hosting/rrotor/start': s.hosted = { ...s.hosted, state: 'started' }; return ok({ ...s.hosted, plan_size: planSize })
+    case 'POST /v1/hosting/rrotor/stop': s.hosted = { ...s.hosted, state: 'stopped' }; return ok({ ...s.hosted, plan_size: planSize })
+    case 'DELETE /v1/hosting/rrotor':
+      if (c.query.confirm !== s.hosted.slug) return refuse(422, 'E_INVALID', 'Type its slug to confirm.', { reason: 'confirm' })
+      s.hosted = null
+      return { status: 204, body: '' }
+    default: return refuse(404, 'E_NOT_FOUND', `No route ${key}`)
+  }
 }
 
 function changePlan(s: State, c: Call, ok: (b?: unknown) => { status: number; body: unknown }) {

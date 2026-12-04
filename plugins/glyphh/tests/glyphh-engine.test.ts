@@ -18,7 +18,8 @@ function world(on: On, surface: 'terminal' | 'desktop', rrotor = true) {
   mock.store(on)
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
-  on('tool.register', (_$, e) => ({ value: { tool: `mcp__glyphh__${e.name}` } }))
+  const tools: string[] = []
+  on('tool.register', (_$, e) => (tools.push(e.name), { value: { tool: `mcp__glyphh__${e.name}` } }))
   on('ui.toast', () => ({ value: undefined }))
   mock.clock(on, { now: Date.parse('2026-10-13T12:00:00Z') })
   on('http.fetch', async (_$, e) => ({ value: await server.fetch(e.url, e.init) }))
@@ -50,8 +51,32 @@ function world(on: On, surface: 'terminal' | 'desktop', rrotor = true) {
   on('session.surface', () => ({ value: surface }))
   on('mcp.call', (_$, e) => (opened.push(String(e.args?.url)), { value: { content: [], isError: false } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  return { server, files, opened, ran }
+  return { server, files, opened, ran, tools }
 }
+
+test("Claude's glyphh_hosting tool: registered with rrotor shown, answering the hosted rrotor as JSON", async ($, on) => {
+  const w = world(on, 'desktop')
+  w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
+  w.server.s.hosting = true
+  w.server.s.billingStatus = 'active'
+  await $.session.start({ cwd: '/proj', surface: 'desktop', isInteractive: true })
+  expect(w.tools).toEqual(['glyphh_login', 'glyphh_hosting'])
+  const call = async (input: Record<string, unknown>) =>
+    JSON.parse(String(((await $.tool.call({ tool: 'mcp__glyphh__glyphh_hosting', input } as never)) as { result: unknown }).result))
+  expect(await call({ action: 'show' })).toMatchObject({ state: 'none', isError: false })
+  expect(await call({ action: 'create', slug: 'acme', size: 'micro' })).toMatchObject({ state: 'agreement_needed' })
+  expect(await call({ action: 'create', slug: 'acme', size: 'micro', agreed: true })).toMatchObject({ state: 'created', rrotor: { address: 'https://acme.glyphh.app' } })
+  expect(w.ran).toContainEqual(['claude', 'mcp', 'add', '--transport', 'http', '--scope', 'user', 'rrotor-acme', 'https://acme.glyphh.app/mcp'])
+})
+
+test('rrotor switched off: no glyphh_hosting tool, and /glyphh host answers the usage', async ($, on) => {
+  const w = world(on, 'terminal', false)
+  w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  expect(w.tools).toEqual(['glyphh_login'])
+  const r = (await $.command.run({ command: 'glyphh', args: 'host show' } as unknown as CommandRunInput)) as { text: string }
+  expect(r.text).toStartWith('Usage: /glyphh [login | logout | account | org | plan | billing]')
+})
 
 const pane = (surface: (typeof SURFACES)[number]) => ({
   plugin: 'glyphh',
