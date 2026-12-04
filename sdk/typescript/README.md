@@ -138,6 +138,51 @@ Reads are sent again while rrotor is unreachable for a moment; a write never is.
 `new Runtime({ url: "https://rrotor.example.com", token: "<a runtime key>" })`. Its shapes are in
 [`contract/runtime.json`](https://github.com/glyphh-ai/glyphh/tree/main/contract), apart from Ada's contract.
 
+## Wiring programs and models into your application
+
+A rrotor is any of: your local one, a self-hosted one, or a Glyphh-hosted one at `https://<slug>.glyphh.app`. Give
+`Runtime` its address and a token: its runtime key, or a Glyphh sign-in token (the rrotor checks it with Glyphh).
+
+A web app calling a program, and waiting for a run that asks a person first:
+
+```ts
+import { Runtime } from "@glyphh-ai/glyphh";
+
+const rt = new Runtime({ url: "https://acme.glyphh.app", token: process.env.RROTOR_TOKEN });
+
+app.post("/refunds/:order", async (req, res) => {           // your web app's route
+  const run = await rt.call("refunds", "start", { order: req.params.order });
+  if (run.status === "needs_input" || run.status === "needs_approval") {
+    return res.json({ run: run.run_id, ask: run.prompt }); // answered later with rt.resume(run.run_id, answer)
+  }
+  res.json({ status: run.status, data: run.data });
+});
+
+const done = await rt.wait(runId);                          // done, failed, expired or cancelled: the last Result
+const { status } = await rt.run(runId);                     // a run's status
+const lines = await rt.log(runId);                          // and its log
+```
+
+Ada models are one client whichever hosts them: `rt.ada` for the models a rrotor hosts, `new Ada()` for the ones
+Glyphh hosts (`https://ada.glyphh.ai`, an API key). The calls are the same:
+
+```ts
+import { Ada, Runtime } from "@glyphh-ai/glyphh";
+
+const onRrotor = new Runtime({ url: "https://acme.glyphh.app", token }).ada;
+const onGlyphh = new Ada({ key: "glyphh_ak_..." });
+
+for (const ada of [onRrotor, onGlyphh]) {
+  const d = await ada.decide("tickets", { ticket: { what: { plan: "pro", text: "charged twice" } } });
+  console.log(d.outcome, d.ask);
+}
+```
+
+| | |
+|---|---|
+| `Runtime` | `programs()`, `call(program, fn, inputs)` (a `Run`: done, needs_input, needs_approval or failed, with `data`), `resume(runId, answer)`, `run(runId)`, `log(runId)`, `wait(run, { timeout, poll })` (the run's last `Run` once it ends, default timeout 1200 s; `RrotorError` `E_TIMEOUT` past it, the run going on); `ada`: the `Ada` client for the models it hosts |
+| `Ada` | `models()`, `decide(model, data)`; `model(name)`'s `query(data)`, `record(data, outcome)`, `grade(id, value)` |
+
 ## License
 
 MIT (`LICENSE`).

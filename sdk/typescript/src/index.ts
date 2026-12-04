@@ -867,6 +867,7 @@ export class Ada {
     try {
       answer = await this.#send(method, url, headers, body);
     } catch (e) {
+      if (e instanceof AdaError) throw e; // a rrotor's Ada with no token to send (Runtime.ada)
       throw new AdaError("E_UNREACHABLE", `Ada could not be reached: ${(e as Error).message}`);
     }
     const got: Record<string, string> = {};
@@ -1379,6 +1380,9 @@ export class AdaModel {
 
 /** Where a local rrotor answers: the host's loopback only, the port the installer publishes. */
 export const DEFAULT_RUNTIME_URL = "http://127.0.0.1:7777";
+/** Seconds `Runtime.wait` waits for a run to end before it throws (the run goes on). */
+export const RUN_TIMEOUT = 1200;
+const ENDED: readonly string[] = ["done", "failed", "expired", "cancelled"];
 
 export type RunStatus = Status | "running";
 
@@ -1802,6 +1806,7 @@ export class Runtime {
   readonly #send: Transport;
   readonly #clock: { now(): number; sleep(seconds: number): Promise<void> };
   #seq = 0;
+  #ada: Ada | undefined;
 
   constructor(options: RuntimeOptions = {}) {
     this.url = (options.url ?? env("RROTOR_URL") ?? DEFAULT_RUNTIME_URL).replace(/\/+$/, "");
@@ -1811,6 +1816,27 @@ export class Runtime {
     this.retryDeadline = options.retryDeadline ?? RETRY_DEADLINE;
     this.readYourWrites = options.readYourWrites ?? true;
     this.#clock = options.clock ?? realClock;
+  }
+
+  /**
+   * The Ada models this rrotor hosts, through the same client as the Glyphh-hosted ones (`new Ada()`): `models()`,
+   * `decide(model, data)`, and `model(name)`'s `query`, `record` and `grade` are the same calls either way, sent to
+   * this rrotor with its token.
+   */
+  get ada(): Ada {
+    if (!this.#ada) {
+      const send = this.#send;
+      this.#ada = new Ada({
+        url: this.url,
+        key: "rrotor", // each request carries this rrotor's token, read as the Runtime reads it
+        transport: async (method, url, headers, body) =>
+          send(method, url, { ...headers, authorization: `Bearer ${await this.#tokenNow()}` }, body),
+        retryDeadline: this.retryDeadline,
+        readYourWrites: this.readYourWrites,
+        clock: this.#clock,
+      });
+    }
+    return this.#ada;
   }
 
   /** A cluster's highest `Rrotor-Cluster-Seq` answered (0: none, or a standalone rrotor). */
@@ -1957,6 +1983,35 @@ export class Runtime {
   /** A run's log lines (secret values masked). */
   async log(runId: string): Promise<unknown[]> {
     return (await this.request<{ lines: unknown[] }>("GET", `/v1/runs/${q(runId)}/log`)).lines;
+  }
+
+  /**
+   * Wait for a run to end (done, failed, expired or cancelled): its last Result, as `call` answers one. A run waiting
+   * for a person (needs_input, needs_approval) is waited on until it is answered (`resume`, `approve`) or expires.
+   * Past `timeout` seconds (default 1200), RrotorError E_TIMEOUT (the run goes on: wait for it again by its id).
+   */
+  async wait<T = unknown>(run: string | Run<T> | RunInfo, options: { timeout?: number; poll?: number } = {}): Promise<Run<T>> {
+    if (typeof run !== "string" && "data" in run && ENDED.includes(run.status)) return run;
+    const runId = typeof run === "string" ? run : run.run_id;
+    const timeout = options.timeout ?? RUN_TIMEOUT;
+    const deadline = this.#clock.now() + timeout;
+    for (let pause = 0.25; ; pause = Math.min(options.poll ?? POLL, pause * 2)) {
+      const info = await this.run(runId);
+      if (ENDED.includes(info.status)) {
+        const last = info.result ?? {};
+        const { run_id, program, version, function: fn, status, seconds } = info;
+        return { run_id, program, version, function: fn, status, seconds, data: last.data as T, step: (last.step as string | null) ?? null, prompt: (last.prompt as string | null) ?? null };
+      }
+      if (this.#clock.now() + pause > deadline) {
+        throw new RrotorError(
+          "E_TIMEOUT",
+          `The run ${runId} did not end within ${timeout} s (${info.status}); it goes on: wait for it again by its id.`,
+          0,
+          { run_id: runId, status: info.status },
+        );
+      }
+      await this.#clock.sleep(pause);
+    }
   }
 
   /** The runs waiting for the person's approval. */

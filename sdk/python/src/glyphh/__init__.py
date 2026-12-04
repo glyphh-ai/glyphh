@@ -88,6 +88,7 @@ from .errors import (
 )
 from .runtime import (
     DEFAULT_RUNTIME_URL,
+    RUN_TIMEOUT,
     Approval,
     Cli,
     Connection,
@@ -104,6 +105,7 @@ from .runtime import (
 
 __all__ = [
     "DEFAULT_RUNTIME_URL",
+    "RUN_TIMEOUT",
     "Approval",
     "Cli",
     "CliDeniedError",
@@ -196,4 +198,4 @@ __all__ = [
     "VersionGoneError",
     "VersionMissingError",
 ]
-__version__ = "6.1.0"
+__version__ = "6.2.0"
