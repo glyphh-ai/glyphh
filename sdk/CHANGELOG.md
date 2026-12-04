@@ -2,6 +2,21 @@
 
 Both packages carry one version; a tag `sdk-v<version>` publishes both.
 
+## Unreleased
+
+A rrotor's logs, tailed, in Python, TypeScript and the `glyphh` command (rrotor's tail: `GET /v1/logs`, in
+glyphh-ai/rrotor's next release).
+
+- `Runtime.logs(follow=, program=, run=, level=, origin=, stream=, since=, limit=, poll=)`: an iterator (TypeScript:
+  an async iterator, `logs({ ... })`) over the rrotor's log lines, the admin's alone: the daemon's lines, its runs'
+  log lines and its audit events, oldest first, each with its cursor `seq`. With `follow`, it asks for the lines after
+  the last every `poll` seconds (`LOGS_POLL`, 1) when none came, until you stop iterating.
+- `glyphh rrotor logs [-f] [--program --run --level --origin --stream --since --limit] [--url --token]`: one compact
+  JSON line per log line, flushed as it comes; Ctrl-C ends a follow (exit 130).
+- `Rrotor`: `Runtime` by the product's name, in both packages.
+- `E_LOGS_OFF` (503, a rrotor keeping no tail) is not sent again; `E_LOGS` (an ask the tail does not take) is a
+  `RrotorError`. `contract/runtime.json` carries the route, the `logs` schema and both codes, with fixtures.
+
 ## 6.2.0 — 2026-12-03
 
 Wiring rrotor programs and Ada models into an application, in Python and TypeScript.

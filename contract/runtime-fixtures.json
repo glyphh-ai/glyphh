@@ -311,6 +311,47 @@
       }
     },
     {
+      "name": "the logs",
+      "schema": "logs",
+      "request": { "method": "GET", "path": "/v1/logs?program=sales_sync&level=info" },
+      "response": {
+        "status": 200,
+        "body": {
+          "lines": [
+            { "seq": 41, "stream": "run", "at": "2026-12-03T09:00:00+00:00", "level": "info", "message": "fetched 12 deals", "run_id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "program": "sales_sync", "origin": "chris@glyphh.ai" },
+            { "seq": 42, "stream": "audit", "at": "2026-12-03T09:00:01+00:00", "level": "info", "event": "run.ended", "run_id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e", "program": "sales_sync", "origin": "chris@glyphh.ai" }
+          ],
+          "next": 42
+        }
+      }
+    },
+    {
+      "name": "the logs after a cursor, none yet",
+      "schema": "logs",
+      "request": { "method": "GET", "path": "/v1/logs?program=sales_sync&level=info&since=42" },
+      "response": { "status": 200, "body": { "lines": [], "next": 42 } }
+    },
+    {
+      "name": "the logs after a cursor",
+      "schema": "logs",
+      "request": { "method": "GET", "path": "/v1/logs?program=sales_sync&level=info&since=42" },
+      "response": {
+        "status": 200,
+        "body": {
+          "lines": [
+            { "seq": 43, "stream": "daemon", "at": "2026-12-03T09:00:05+00:00", "level": "warning", "message": "schedule sales_sync.start late by 3s", "program": "sales_sync" }
+          ],
+          "next": 43
+        }
+      }
+    },
+    {
+      "name": "the tail off",
+      "schema": "error",
+      "request": { "method": "GET", "path": "/v1/logs" },
+      "response": { "status": 503, "body": { "error": { "code": "E_LOGS_OFF", "message": "This rrotor keeps no tail (RROTOR_LOG_RING is 0)." } } }
+    },
+    {
       "name": "a licence key handed in",
       "schema": "licence_kept",
       "request": { "method": "PUT", "path": "/v1/licence", "body": "<a licence key>" },

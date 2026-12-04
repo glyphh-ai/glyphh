@@ -17,6 +17,7 @@ import {
   NoHeadError,
   NotHeadError,
   ProgramMissingError,
+  Rrotor,
   RrotorAuthError,
   RrotorError,
   RunStateError,
@@ -220,6 +221,35 @@ test("a hook carries its event id, and the dead letter is read and replayed", as
   assert.deepEqual([again.state, again.attempts], ["pending", 0]);
   await assert.rejects(rt.hook("sales_sync", "start", ""), (e) => e instanceof RrotorError && e.code === "E_HOOK");
   assert.equal(calls.length, 3);
+});
+
+test("the logs are read once, or followed from the cursor, waiting only when none came", async () => {
+  const once = runtime([answered("the logs")]);
+  const lines = [];
+  for await (const line of once.rt.logs({ program: "sales_sync", level: "info" })) lines.push(line);
+  asked(once.calls[0], "the logs");
+  assert.deepEqual([lines.map((x) => x.seq), lines[0].origin], [[41, 42], "chris@glyphh.ai"]);
+  const { slept, clock } = fakeClock();
+  const { rt, calls } = runtime([answered("the logs"), answered("the logs after a cursor, none yet"), answered("the logs after a cursor")], { clock });
+  const got = [];
+  for await (const line of rt.logs({ follow: true, program: "sales_sync", level: "info", poll: 0.5 })) {
+    got.push(line.seq);
+    if (got.length === 3) break;
+  }
+  asked(calls[1], "the logs after a cursor, none yet");
+  asked(calls[2], "the logs after a cursor");
+  assert.deepEqual([got, slept, calls.length], [[41, 42, 43], [0.5], 3]);
+  const all = runtime([[200, { lines: [], next: 7 }]]);
+  for await (const _ of all.rt.logs({ since: 7, limit: 5, stream: "audit", run: "r-1", origin: "o" })) assert.fail("no line");
+  assert.equal(all.calls[0].path, "/v1/logs?limit=5&stream=audit&run=r-1&origin=o&since=7");
+});
+
+test("a rrotor without the tail is refused at once, and Rrotor is Runtime", async () => {
+  const { slept, clock } = fakeClock();
+  const { rt, calls } = runtime([answered("the tail off")], { clock });
+  await assert.rejects(async () => { for await (const _ of rt.logs({ follow: true })) assert.fail("no line"); }, (e) => e instanceof RrotorError && e.code === "E_LOGS_OFF");
+  asked(calls[0], "the tail off");
+  assert.deepEqual([slept, calls.length, Rrotor], [[], 1, Runtime]);
 });
 
 for (const [name, error] of [

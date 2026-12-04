@@ -130,7 +130,7 @@ const out = await rt.runCli("github", ["pr", "list"]);   // out.data.exit_code, 
 
 | | |
 |---|---|
-| `Runtime` | `programs()`, `program(name)`, `deploy({ path, commit? } \| { repo, commit, token? } \| { bundle, commit })`; `call(program, fn, inputs, { version, clearance })`, `resume(runId, answer)`, `approve(runId, approved?)`, `cancel(runId)`, `run(runId)`, `log(runId)`, `approvals()`; `secrets(program)`, `setSecret`, `deleteSecret`; `schedules()`, `pauseSchedule`, `resumeSchedule`; `clis()`, `runCli(cli, args, { stdin, files })`; `connections(program?)`, `testConnection(program, connection)`; `hook(program, fn, eventId, data?)`, `dead(program?)`, `replay(event)`; `licence()`, `health()`; `setLicence(key)` (deprecated: a rrotor before 0.11.0's) |
+| `Runtime` | `programs()`, `program(name)`, `deploy({ path, commit? } \| { repo, commit, token? } \| { bundle, commit })`; `call(program, fn, inputs, { version, clearance })`, `resume(runId, answer)`, `approve(runId, approved?)`, `cancel(runId)`, `run(runId)`, `log(runId)`, `approvals()`; `secrets(program)`, `setSecret`, `deleteSecret`; `schedules()`, `pauseSchedule`, `resumeSchedule`; `clis()`, `runCli(cli, args, { stdin, files })`; `connections(program?)`, `testConnection(program, connection)`; `hook(program, fn, eventId, data?)`, `dead(program?)`, `replay(event)`; `logs({ follow, program, run, level, origin, stream, since, limit, poll })`; `licence()`, `health()`; `setLicence(key)` (deprecated: a rrotor before 0.11.0's); `Rrotor` is `Runtime` |
 | `Run`, `CliOutput`, `RunInfo`, `Program`, `ProgramVersion`, `Approval`, `Secret`, `Schedule`, `Cli`, `Connection`, `ConnectionTest`, `HookQueued`, `DeadEvent`, `Licence` (`LegacyLicence`: before 0.11.0) | The API's answers, typed |
 | `RrotorError` | An `AdaError` too; typed by code: `RrotorAuthError`, `RrotorForbiddenError`, `LocalOnlyError`, `ProgramMissingError`, `FunctionMissingError`, `RunMissingError`, `ScheduleMissingError`, `ManifestError`, `DeployError`, `InputsError`, `RunStateError`, `NotProgramError`, `NotCliError`, `CliDeniedError`, `NotHeadError`, `LicenceError`, `NotInPlanError`; `E_UNREACHABLE` when rrotor is not running |
 
@@ -182,6 +182,24 @@ for (const ada of [onRrotor, onGlyphh]) {
 |---|---|
 | `Runtime` | `programs()`, `call(program, fn, inputs)` (a `Run`: done, needs_input, needs_approval or failed, with `data`), `resume(runId, answer)`, `run(runId)`, `log(runId)`, `wait(run, { timeout, poll })` (the run's last `Run` once it ends, default timeout 1200 s; `RrotorError` `E_TIMEOUT` past it, the run going on); `ada`: the `Ada` client for the models it hosts |
 | `Ada` | `models()`, `decide(model, data)`; `model(name)`'s `query(data)`, `record(data, outcome)`, `grade(id, value)` |
+
+## A rrotor's logs
+
+The admin of a rrotor (its local token, or an admin's key) reads its tail: the daemon's lines, its runs' log lines and
+its audit events, each with its cursor `seq`. `logs()` reads them once; `{ follow: true }` goes on with the lines
+after the last until you `break`. Narrow by `program`, `run`, `level` (at least), `origin` (who started the work) and
+`stream` (`daemon`, `run`, `audit`). `Rrotor` is `Runtime` by the product's name.
+
+```ts
+import { Rrotor } from "@glyphh-ai/glyphh";
+
+for await (const line of new Rrotor({ url: "https://acme.glyphh.app", token: key }).logs({ follow: true, level: "warning" })) {
+  console.log(line.seq, line.stream, line.message ?? line.event);
+}
+```
+
+A rrotor that keeps no tail (`RROTOR_LOG_RING=0`) refuses with `E_LOGS_OFF`, at once. From a shell, the Python
+package's `glyphh rrotor logs -f` prints the same lines, one JSON line each.
 
 ## License
 

@@ -191,7 +191,7 @@ out = rt.run_cli("github", ["pr", "list"])        # out.exit_code, out.stdout, o
 
 | | |
 |---|---|
-| `Runtime` | `programs()`, `program(name)`, `deploy(path, commit=)` / `deploy(repo=, commit=, token=)` / `deploy(bundle=, commit=)`; `call(program, function, inputs, version=, clearance=)`, `resume(run_id, answer)`, `approve(run_id, approved=True)`, `cancel(run_id)`, `run(run_id)`, `log(run_id)`, `approvals()`; `secrets(program)`, `set_secret`, `delete_secret`; `schedules()`, `pause_schedule`, `resume_schedule`; `clis()`, `run_cli(cli, args, stdin=, files=)`; `connections(program=)`, `test_connection(program, connection)`; `hook(program, function, event_id, data=)`, `dead(program=)`, `replay(event)`; `licence()`, `health()`; `set_licence(key)` (deprecated: a rrotor before 0.11.0's) |
+| `Runtime` | `programs()`, `program(name)`, `deploy(path, commit=)` / `deploy(repo=, commit=, token=)` / `deploy(bundle=, commit=)`; `call(program, function, inputs, version=, clearance=)`, `resume(run_id, answer)`, `approve(run_id, approved=True)`, `cancel(run_id)`, `run(run_id)`, `log(run_id)`, `approvals()`; `secrets(program)`, `set_secret`, `delete_secret`; `schedules()`, `pause_schedule`, `resume_schedule`; `clis()`, `run_cli(cli, args, stdin=, files=)`; `connections(program=)`, `test_connection(program, connection)`; `hook(program, function, event_id, data=)`, `dead(program=)`, `replay(event)`; `logs(follow=, program=, run=, level=, origin=, stream=, since=, limit=, poll=)`; `licence()`, `health()`; `set_licence(key)` (deprecated: a rrotor before 0.11.0's); `Rrotor` is `Runtime` |
 | `Run` | `run_id`, `program`, `version`, `function`, `status`, `data`, `step`, `prompt`, `seconds`; `done`, `waiting`, `needs_approval`, `needs_input`, `failed`, `ended`; a CLI command's `exit_code`, `stdout`, `stderr`, `files` |
 | `Program`, `ProgramVersion`, `RunInfo`, `Approval`, `Secret` (`name`, `declared`, `set`: never a value), `Schedule`, `Cli`, `Connection`, `DeadEvent`, `Licence` (`state`, `licensed`, `tier`, `expires_at`, `grace_until`, `in_grace`, `refused`) | The API's answers, typed (`body` keeps each one's JSON) |
 | `RrotorError` | An `AdaError` too; typed by code: `RrotorAuthError`, `RrotorForbiddenError`, `LocalOnlyError`, `ProgramMissingError`, `FunctionMissingError`, `RunMissingError`, `ScheduleMissingError`, `ManifestError`, `DeployError`, `InputsError`, `RunStateError`, `NotProgramError`, `NotCliError`, `CliDeniedError`, `NotHeadError`, `LicenceError`, `NotInPlanError`; `E_UNREACHABLE` when rrotor is not running |
@@ -243,6 +243,28 @@ for ada in (on_rrotor, on_glyphh):
 |---|---|
 | `Runtime` | `programs()`, `call(program, function, inputs)` (a `Run`: done, needs_input, needs_approval or failed, with `data`), `resume(run_id, answer)`, `run(run_id)`, `log(run_id)`, `wait(run, timeout=1200, poll=2)` (the run's last `Run` once it ends; `RrotorError` `E_TIMEOUT` past the timeout, the run going on); `ada`: the `Ada` client for the models it hosts |
 | `Ada` | `models()`, `decide(model, data)`; `model(name)`'s `query(data)`, `record(data, outcome)`, `grade(id, value)` |
+
+## A rrotor's logs
+
+The admin of a rrotor (its local token, or an admin's key) reads its tail: the daemon's lines, its runs' log lines and
+its audit events, each with its cursor `seq`. `logs()` reads them once; `follow=True` goes on with the lines after the
+last until you stop iterating. Narrow by `program`, `run`, `level` (at least), `origin` (who started the work) and
+`stream` (`daemon`, `run`, `audit`). `Rrotor` is `Runtime` by the product's name.
+
+```python
+from glyphh import Rrotor
+
+for line in Rrotor("https://acme.glyphh.app", key).logs(follow=True, program="sales_sync", level="warning"):
+    print(line["seq"], line["stream"], line.get("message") or line.get("event"))
+```
+
+From a shell, one JSON line per log line (`--url`/`--token`, else `RROTOR_URL`/`RROTOR_TOKEN`, else your local rrotor):
+
+```bash
+glyphh rrotor logs -f --program sales_sync --level warning | jq .
+```
+
+A rrotor that keeps no tail (`RROTOR_LOG_RING=0`) refuses with `E_LOGS_OFF`, at once.
 
 ## License
 
