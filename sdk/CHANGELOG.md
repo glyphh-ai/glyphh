@@ -2,6 +2,21 @@
 
 Both packages carry one version; a tag `sdk-v<version>` publishes both.
 
+## 6.2.0 — 2026-12-03
+
+Wiring rrotor programs and Ada models into an application, in Python and TypeScript.
+
+- `Runtime(url, token)` takes any rrotor: a local one, a self-hosted one, or a Glyphh-hosted one at
+  `https://<slug>.glyphh.app`, with its runtime key or a Glyphh sign-in token.
+- `Runtime.wait(run, timeout=1200, poll=2)` / `wait(run, { timeout, poll })`: waits for a run to end (done, failed,
+  expired or cancelled), polling `GET /v1/runs/{id}`, and answers its last Result as a `Run`; past the timeout,
+  `RrotorError` `E_TIMEOUT` (the run goes on). `RUN_TIMEOUT` is the default.
+- `Runtime.ada`: the `Ada` client for the models a rrotor hosts, sent to the rrotor with its token. The same calls
+  as against Glyphh-hosted models (`Ada()`, `https://ada.glyphh.ai`): `models()`, `decide`, and a model's `query`,
+  `record` and `grade`.
+- TypeScript: an `AdaError` thrown by a transport passes through `Ada` as it is, no longer as `E_UNREACHABLE`.
+- The READMEs show a web app calling a program, and one decide against a rrotor-hosted and a Glyphh-hosted model.
+
 ## 6.1.0 — 2026-12-03
 
 `Runtime` reads rrotor 1.1.0 (`ghcr.io/glyphh-ai/rrotor:1.1.0`, the release the glyphh plugin 4.1.0 pins). Python and

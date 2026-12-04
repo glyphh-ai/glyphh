@@ -200,6 +200,50 @@ Reads are sent again while rrotor is unreachable for a moment; a write never is.
 `Runtime("https://rrotor.example.com", "<a runtime key>")`. Its shapes are in
 [`contract/runtime.json`](https://github.com/glyphh-ai/glyphh/tree/main/contract), apart from Ada's contract.
 
+## Wiring programs and models into your application
+
+A rrotor is any of: your local one, a self-hosted one, or a Glyphh-hosted one at `https://<slug>.glyphh.app`. Give
+`Runtime` its address and a token: its runtime key, or a Glyphh sign-in token (the rrotor checks it with Glyphh).
+
+A web app calling a program, and waiting for a run that asks a person first:
+
+```python
+import os
+
+from glyphh import Runtime
+
+rt = Runtime("https://acme.glyphh.app", os.environ["RROTOR_TOKEN"])
+
+def refund(order_id):                                  # your web app's handler
+    run = rt.call("refunds", "start", {"order": order_id})
+    if run.waiting:                                    # needs_input or needs_approval: show run.prompt
+        return {"run": run.run_id, "ask": run.prompt}  # answered later with rt.resume(run.run_id, answer)
+    return {"status": run.status, "data": run.data}
+
+done = rt.wait(run_id)                                 # done, failed, expired or cancelled: the last Result
+status = rt.run(run_id).status                         # a run's status
+lines = rt.log(run_id)                                 # and its log
+```
+
+Ada models are one client whichever hosts them: `rt.ada` for the models a rrotor hosts, `Ada()` for the ones Glyphh
+hosts (`https://ada.glyphh.ai`, an API key). The calls are the same:
+
+```python
+from glyphh import Ada, Runtime
+
+on_rrotor = Runtime("https://acme.glyphh.app", token).ada
+on_glyphh = Ada(key="glyphh_ak_...")
+
+for ada in (on_rrotor, on_glyphh):
+    d = ada.decide("tickets", {"ticket": {"what": {"plan": "pro", "text": "charged twice"}}})
+    print(d.outcome, d.ask)
+```
+
+| | |
+|---|---|
+| `Runtime` | `programs()`, `call(program, function, inputs)` (a `Run`: done, needs_input, needs_approval or failed, with `data`), `resume(run_id, answer)`, `run(run_id)`, `log(run_id)`, `wait(run, timeout=1200, poll=2)` (the run's last `Run` once it ends; `RrotorError` `E_TIMEOUT` past the timeout, the run going on); `ada`: the `Ada` client for the models it hosts |
+| `Ada` | `models()`, `decide(model, data)`; `model(name)`'s `query(data)`, `record(data, outcome)`, `grade(id, value)` |
+
 ## License
 
 MIT (`LICENSE`).

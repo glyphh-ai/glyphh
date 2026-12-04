@@ -31,12 +31,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 from . import client as _client
-from .client import CLUSTER_SEQ, FINAL, MIN_SEQ, RETRY_DEADLINE, WAITING, Transport, _parsed, _retryable, _urllib
+from .client import CLUSTER_SEQ, FINAL, MIN_SEQ, POLL, RETRY_DEADLINE, WAITING, Ada, Transport, _parsed, _retryable, _urllib
 from .errors import AdaError, ProgramMissingError, RrotorError, runtime_error
 
 #: Where a local rrotor answers: the host's loopback only, the port the installer publishes.
 DEFAULT_RUNTIME_URL = "http://127.0.0.1:7777"
 SHA = re.compile(r"^[0-9a-f]{40}$")
+#: How long, in seconds, `Runtime.wait` waits for a run to end before it raises (the run goes on).
+RUN_TIMEOUT = 1200.0
 
 
 def token_path(home: Optional[Path] = None) -> Path:
@@ -556,6 +558,22 @@ class Runtime:
         self._send = transport or _urllib
         self.retry_deadline, self.read_your_writes = retry_deadline, read_your_writes
         self._seq, self._lock = 0, threading.Lock()
+        self._ada: Optional[Ada] = None
+
+    @property
+    def ada(self) -> Ada:
+        """The Ada models this rrotor hosts, through the same client as the Glyphh-hosted ones (`glyphh.Ada()`):
+        `models()`, `decide(model, data)`, and `model(name)`'s `query`, `record` and `grade` are the same calls either
+        way, sent to this rrotor with its token."""
+        if self._ada is None:
+            self._ada = Ada(
+                self.url,
+                self.token,
+                transport=self._send,
+                retry_deadline=self.retry_deadline,
+                read_your_writes=self.read_your_writes,
+            )
+        return self._ada
 
     @property
     def cluster_seq(self) -> int:
@@ -718,6 +736,31 @@ class Runtime:
     def log(self, run_id: str) -> List[Any]:
         """A run's log lines (secret values masked)."""
         return list(self._call("GET", f"/v1/runs/{_q(run_id)}/log")["lines"])
+
+    def wait(self, run: Union[str, Run, RunInfo], *, timeout: float = RUN_TIMEOUT, poll: float = POLL) -> Run:
+        """Wait for a run to end (done, failed, expired or cancelled): its last Result, as `call` answers one. A run
+        waiting for a person (needs_input, needs_approval) is waited on until it is answered (`resume`, `approve`)
+        or expires. Past `timeout` seconds, RrotorError E_TIMEOUT (the run goes on: wait for it again by its id)."""
+        if isinstance(run, Run) and run.ended:
+            return run
+        run_id = run if isinstance(run, str) else run.run_id
+        deadline, pause = _client._now() + timeout, 0.25
+        while True:
+            info = self.run(run_id)
+            if info.ended:
+                last = info.result or {}
+                said = {k: last.get(k) for k in ("data", "step", "prompt")}
+                return Run.of({**info.body, **said, "status": info.status})
+            if _client._now() + pause > deadline:
+                raise RrotorError(
+                    "E_TIMEOUT",
+                    f"The run {run_id} did not end within {timeout:g} s ({info.status}); it goes on: wait for it "
+                    "again by its id.",
+                    0,
+                    {"run_id": run_id, "status": info.status},
+                )
+            _client._sleep(pause)
+            pause = min(poll, pause * 2)
 
     def approvals(self) -> List[Approval]:
         """The runs waiting for the person's approval (a cluster's, every node's)."""
