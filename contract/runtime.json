@@ -24,7 +24,8 @@
     "POST /v1/programs/{name}/connections/{connection}/test": "connection_test",
     "POST /v1/hooks/{program}/{function} (Rrotor-Event-Id: <id>) <any JSON>": "hook (202)",
     "GET /v1/dead?program=": "dead",
-    "POST /v1/dead/{id}/replay": "dead_event"
+    "POST /v1/dead/{id}/replay": "dead_event",
+    "GET /v1/logs?program=&run=&level=&origin=&stream=&since=&limit=": "logs"
   },
   "run": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -337,6 +338,17 @@
     "required": ["dead"],
     "properties": { "dead": { "type": "array", "items": { "type": "object", "required": ["id", "event", "program", "function", "state"] } } }
   },
+  "logs": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Logs",
+    "description": "GET /v1/logs: the admin's tail of a rrotor node's log lines (streams daemon, run, audit), each with its cursor seq, oldest first; next is the cursor to ask since with for the lines after them (glyphh-ai/rrotor, docs/operations/observability.md, the tail). Not the admin: E_ADMIN; no lines kept: E_LOGS_OFF (503); an ask it does not take: E_LOGS",
+    "type": "object",
+    "required": ["lines", "next"],
+    "properties": {
+      "lines": { "type": "array", "items": { "type": "object", "required": ["seq", "stream"] } },
+      "next": { "type": "integer" }
+    }
+  },
   "licence_kept": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "LicenceKept",
@@ -429,6 +441,8 @@
     "E_TRIGGERS",
     "E_ADMIN",
     "E_EVENT_MISSING",
-    "E_EVENT_STATE"
+    "E_EVENT_STATE",
+    "E_LOGS",
+    "E_LOGS_OFF"
   ]
 }
