@@ -110,6 +110,8 @@ function newState() {
     hosting: false,
     /** The org's hosted rrotor (GET /v1/hosting/rrotor's `rrotor`); null: none. */
     hosted: null as Json | null,
+    /** How many more times the hosted rrotor's /healthz answers 503 before it answers (it is starting). */
+    hostedBooting: 0,
   }
 }
 
@@ -374,6 +376,13 @@ export function fakeServer() {
       if (s.rrotorDown) throw new Error('ECONNREFUSED')
       const r = rrotorRoute(s, call)
       return { status: r.status, ok: r.status < 300, headers: {}, text: JSON.stringify(r.body) }
+    }
+    // The hosted rrotor at its own address: /healthz answers once it is started and done booting.
+    if (u.host.endsWith('.glyphh.app')) {
+      const up = s.hosted && u.host === `${String(s.hosted.slug)}.glyphh.app` && s.hosted.state === 'started' && s.hostedBooting-- <= 0
+      return up && u.pathname === '/healthz'
+        ? { status: 200, ok: true, headers: {}, text: '{"ok":true}' }
+        : { status: 503, ok: false, headers: {}, text: '{"error":"starting"}' }
     }
     const r = await route(s, call)
     return { status: r.status, ok: r.status < 300, headers: {}, text: r.status === 204 ? "" : JSON.stringify(r.body) }

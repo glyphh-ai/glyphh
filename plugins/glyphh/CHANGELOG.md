@@ -2,6 +2,26 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 4.2.1 — 2026-12-03
+
+Claude's **`glyphh_hosting`** tool is made hard to fail. Asked on a phone to make a hosted Micro rrotor, Claude got a
+plan list or a request for agreement or a size back, read it as a failure, and asked for a slug; nothing was made.
+
+- **One flow for create.** The size left out is the one the org's plan sells, else `micro`; the slug left out, the
+  server makes it from the org's name. Only the person's yes to the price is needed: without `agreed`, create answers
+  `state: "agreement_needed"` with exactly what will happen ("Will make glyphh.glyphh.app on Hosted Micro,
+  $29.99/month, charged to the card on file.") and how to go on. It never answers a bare plan list.
+- **Every answer that is not the end names the exact call to make next** in `next` (`{action, slug?, size?, agreed?}`),
+  for `agreement_needed`, `checkout` (with its `url`: once paid, the same call), `size_needed` (the call with the
+  default size), `exists` (with the one there, its address and `mcp_url`) and `hosting_off`.
+- **Made, it is waited for** until its `/healthz` answers at its address (every 5 seconds, up to 2 minutes); the
+  answer says it is running, with its `/mcp` URL (`mcp_url`), and is still connected in Claude Code as `rrotor-<slug>`.
+  Not answering yet, it says so and `next` is `show`.
+- **`show` says plainly** whether the org has one, its state, address and MCP, or the one-line next step to make one.
+- The tool's description is short and leads with the flow: "To make one: call create; it answers what it costs;
+  after the person says yes, call create again with agreed: true." The rrotor skill's hosting section says the same.
+- `/glyphh host create [<slug>] [<size>]`: the size may be left out too. The hook's User-Agent is `glyphh-hook/4.2.1`.
+
 ## 4.2.0 — 2026-12-03
 
 Your organisation's **Glyphh-hosted rrotor** (`https://<slug>.glyphh.app`, run by Glyphh on Fly; the server's
