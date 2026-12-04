@@ -1382,6 +1382,9 @@ export class AdaModel {
 export const DEFAULT_RUNTIME_URL = "http://127.0.0.1:7777";
 /** Seconds `Runtime.wait` waits for a run to end before it throws (the run goes on). */
 export const RUN_TIMEOUT = 1200;
+/** Who may connect to a rrotor: its org's members only (the default), or anyone with a Glyphh account as a caller. */
+export type Visibility = "private" | "public";
+export const VISIBILITIES: readonly Visibility[] = ["private", "public"];
 const ENDED: readonly string[] = ["done", "failed", "expired", "cancelled"];
 
 export type RunStatus = Status | "running";
@@ -1922,6 +1925,26 @@ export class Runtime {
    */
   setLicence(key: string): Promise<{ licence: LegacyLicence; kept: boolean }> {
     return this.request("PUT", "/v1/licence", undefined, key.trim());
+  }
+
+  /**
+   * Who may connect to this rrotor: `private`, only its org's members (the default), or `public`, anyone with a
+   * Glyphh account, as a plain caller and never its admin. Glyphh keeps the setting.
+   */
+  async visibility(): Promise<Visibility> {
+    return (await this.request<{ visibility: Visibility }>("GET", "/v1/visibility")).visibility;
+  }
+
+  /**
+   * Make this rrotor `public` or `private`; answers the setting now kept. The admin's alone (else E_ADMIN). A rrotor
+   * with no live link to Glyphh, which keeps the setting: E_LINK_OFFLINE. A local rrotor, which has no public address
+   * (only a self-hosted or a hosted one has): E_NOT_SELF_HOSTED.
+   */
+  async setVisibility(value: Visibility): Promise<Visibility> {
+    if (!VISIBILITIES.includes(value)) {
+      throw new RrotorError("E_BAD_REQUEST", `A rrotor's visibility is private or public, not ${JSON.stringify(value)}.`);
+    }
+    return (await this.request<{ visibility: Visibility }>("PUT", "/v1/visibility", { visibility: value })).visibility;
   }
 
   // programs

@@ -2,6 +2,21 @@
 
 Both packages carry one version; a tag `sdk-v<version>` publishes both.
 
+## 6.3.0 — 2026-12-04
+
+A rrotor public or private, in Python and TypeScript.
+
+- `Runtime.visibility()` (`GET /v1/visibility`) answers who may connect to the rrotor: `private`, only its org's
+  members (the default), or `public`, anyone with a Glyphh account, as a plain caller and never its admin. Glyphh's
+  server keeps the setting.
+- `Runtime.set_visibility(value)` / `setVisibility(value)` (`PUT /v1/visibility {visibility}`) sets it and answers
+  the setting kept. The admin's alone (`E_ADMIN`); refused `E_LINK_OFFLINE` (409) while the rrotor has no live link
+  to Glyphh, and `E_NOT_SELF_HOSTED` (400) on a local rrotor (only a self-hosted or a hosted one has a public
+  address). A value other than `private` or `public` is refused before anything is sent (`E_BAD_REQUEST`).
+  `VISIBILITIES` names the two.
+- `contract/runtime.json` and its fixtures carry the two routes, the `visibility` schema and the codes
+  `E_LINK_OFFLINE` and `E_NOT_SELF_HOSTED`.
+
 ## 6.2.0 — 2026-12-03
 
 Wiring rrotor programs and Ada models into an application, in Python and TypeScript.

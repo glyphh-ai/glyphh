@@ -1,6 +1,6 @@
 {
   "runtime": 1,
-  "description": "A local rrotor's API (the runtime a person installs, a Docker image on 127.0.0.1:7777, that hosts their programs and CLIs), as the SDKs' Runtime client reads it. Its own contract beside Ada Cloud's contract.json, which it does not touch: rrotor sends no Glyphh-Contract header. Written from rrotor's code (glyphh-ai/rrotor, src/rrotord/api/routes.py and ops.py, docs/architecture.md section 7; the licence, connections, hooks and the dead letter from rrotor 1.1.0's docs/reference/rest-api.md), not recorded from a running image. Every route takes Authorization: Bearer <the local token> (a self-hosted rrotor: a runtime key); a refusal is {error: {code, message, ...}}.",
+  "description": "A local rrotor's API (the runtime a person installs, a Docker image on 127.0.0.1:7777, that hosts their programs and CLIs), as the SDKs' Runtime client reads it. Its own contract beside Ada Cloud's contract.json, which it does not touch: rrotor sends no Glyphh-Contract header. Written from rrotor's code (glyphh-ai/rrotor, src/rrotord/api/routes.py and ops.py, docs/architecture.md section 7; the licence, connections, hooks and the dead letter from rrotor 1.1.0's docs/reference/rest-api.md; the visibility from the routes rrotor's visibility change adds), not recorded from a running image. Every route takes Authorization: Bearer <the local token> (a self-hosted rrotor: a runtime key); a refusal is {error: {code, message, ...}}.",
   "routes": {
     "GET /v1/programs": "programs",
     "POST /v1/programs/deploy {bundle, commit} | {repo, commit, token?}": "program_version (201)",
@@ -24,7 +24,9 @@
     "POST /v1/programs/{name}/connections/{connection}/test": "connection_test",
     "POST /v1/hooks/{program}/{function} (Rrotor-Event-Id: <id>) <any JSON>": "hook (202)",
     "GET /v1/dead?program=": "dead",
-    "POST /v1/dead/{id}/replay": "dead_event"
+    "POST /v1/dead/{id}/replay": "dead_event",
+    "GET /v1/visibility": "visibility",
+    "PUT /v1/visibility {visibility}": "visibility"
   },
   "run": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -337,6 +339,14 @@
     "required": ["dead"],
     "properties": { "dead": { "type": "array", "items": { "type": "object", "required": ["id", "event", "program", "function", "state"] } } }
   },
+  "visibility": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Visibility",
+    "description": "GET and PUT /v1/visibility: who may connect to the rrotor. private (the default): only its org's members; public: anyone with a Glyphh account, as a plain caller, never its admin. Glyphh's server keeps the setting. A PUT is the admin's alone (E_ADMIN), refused with no live link to Glyphh (E_LINK_OFFLINE, 409) and on a local rrotor, which has no public address (E_NOT_SELF_HOSTED, 400)",
+    "type": "object",
+    "required": ["visibility"],
+    "properties": { "visibility": { "enum": ["private", "public"] } }
+  },
   "licence_kept": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "LicenceKept",
@@ -429,6 +439,8 @@
     "E_TRIGGERS",
     "E_ADMIN",
     "E_EVENT_MISSING",
-    "E_EVENT_STATE"
+    "E_EVENT_STATE",
+    "E_LINK_OFFLINE",
+    "E_NOT_SELF_HOSTED"
   ]
 }

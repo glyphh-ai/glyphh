@@ -311,6 +311,18 @@
       }
     },
     {
+      "name": "the visibility",
+      "schema": "visibility",
+      "request": { "method": "GET", "path": "/v1/visibility" },
+      "response": { "status": 200, "body": { "visibility": "private" } }
+    },
+    {
+      "name": "the visibility set",
+      "schema": "visibility",
+      "request": { "method": "PUT", "path": "/v1/visibility", "body": { "visibility": "public" } },
+      "response": { "status": 200, "body": { "visibility": "public" } }
+    },
+    {
       "name": "a licence key handed in",
       "schema": "licence_kept",
       "request": { "method": "PUT", "path": "/v1/licence", "body": "<a licence key>" },
@@ -381,6 +393,24 @@
       "schema": "error",
       "request": { "method": "PUT", "path": "/v1/programs/github/secrets/GH_TOKEN", "body": { "value": "<the value>" } },
       "response": { "status": 503, "body": { "error": { "code": "E_NOT_HEAD", "message": "Secrets are set on the cluster's head (rrotor-0), which keeps them; this node is a follower.", "head": "rrotor-0" } } }
+    },
+    {
+      "name": "the visibility set by a caller",
+      "schema": "error",
+      "request": { "method": "PUT", "path": "/v1/visibility", "body": { "visibility": "public" } },
+      "response": { "status": 403, "body": { "error": { "code": "E_ADMIN", "message": "Only this rrotor's admin sets its visibility." } } }
+    },
+    {
+      "name": "the visibility set with no link to Glyphh",
+      "schema": "error",
+      "request": { "method": "PUT", "path": "/v1/visibility", "body": { "visibility": "public" } },
+      "response": { "status": 409, "body": { "error": { "code": "E_LINK_OFFLINE", "message": "This rrotor has no live link to Glyphh, which keeps its visibility; try again once it is linked." } } }
+    },
+    {
+      "name": "the visibility set on a local rrotor",
+      "schema": "error",
+      "request": { "method": "PUT", "path": "/v1/visibility", "body": { "visibility": "public" } },
+      "response": { "status": 400, "body": { "error": { "code": "E_NOT_SELF_HOSTED", "message": "Only a self-hosted or a hosted rrotor has a public address, so only one can be made public." } } }
     }
   ]
 }

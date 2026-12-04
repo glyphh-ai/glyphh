@@ -294,6 +294,34 @@ def test_a_hook_carries_its_event_id_and_the_dead_letter_is_read_and_replayed():
     assert caught.value.code == "E_HOOK" and len(fake.calls) == 3
 
 
+def test_the_visibility_is_read_and_set_by_the_admin_alone():
+    rt, fake = runtime(
+        answered("the visibility"),
+        answered("the visibility set"),
+        answered("the visibility set by a caller"),
+        answered("the visibility set with no link to Glyphh"),
+        answered("the visibility set on a local rrotor"),
+    )
+    assert rt.visibility() == "private"
+    asked(fake, "the visibility", 0)
+    assert rt.set_visibility("public") == "public"
+    asked(fake, "the visibility set", 1)
+    for name, code, status in [
+        ("the visibility set by a caller", "E_ADMIN", 403),
+        ("the visibility set with no link to Glyphh", "E_LINK_OFFLINE", 409),
+        ("the visibility set on a local rrotor", "E_NOT_SELF_HOSTED", 400),
+    ]:
+        with pytest.raises(RrotorError) as caught:
+            rt.set_visibility("public")
+        asked(fake, name)
+        assert (caught.value.code, caught.value.status) == (code, status)
+    assert len(fake.calls) == 5  # a refused write is never sent again
+    with pytest.raises(RrotorError) as caught:
+        rt.set_visibility("Public")
+    assert caught.value.code == "E_BAD_REQUEST" and len(fake.calls) == 5
+    assert glyphh.runtime.VISIBILITIES == ("private", "public")
+
+
 @pytest.mark.parametrize(
     ("name", "error"),
     [

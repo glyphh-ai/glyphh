@@ -2,6 +2,16 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 4.3.1 — 2026-12-04
+
+A rrotor public or private.
+
+- The rrotor skill says a hosted or self-hosted rrotor is `private` by default (its org's members only) or `public`
+  (anyone with a Glyphh account, as a plain caller, never its admin), and how the admin sets it: the Glyphh
+  connector's `runtime_visibility {visibility, runtime_id?}` (no `runtime_id`: the org's hosted rrotor) or the
+  rrotor's own `visibility {visibility?}` tool (read with none), with its refusals `E_ADMIN`, `E_LINK_OFFLINE` and
+  `E_NOT_SELF_HOSTED`.
+
 ## 4.3.0 — 2026-12-03
 
 rrotor kept up to date.

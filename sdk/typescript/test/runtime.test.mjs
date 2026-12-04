@@ -22,6 +22,7 @@ import {
   RunStateError,
   Runtime,
   ScheduleMissingError,
+  VISIBILITIES,
 } from "../dist/index.js";
 
 const contract = JSON.parse(readFileSync(new URL("../../../contract/runtime.json", import.meta.url), "utf8"));
@@ -220,6 +221,33 @@ test("a hook carries its event id, and the dead letter is read and replayed", as
   assert.deepEqual([again.state, again.attempts], ["pending", 0]);
   await assert.rejects(rt.hook("sales_sync", "start", ""), (e) => e instanceof RrotorError && e.code === "E_HOOK");
   assert.equal(calls.length, 3);
+});
+
+test("the visibility is read, and set by the admin alone", async () => {
+  const { rt, calls } = runtime([
+    answered("the visibility"),
+    answered("the visibility set"),
+    answered("the visibility set by a caller"),
+    answered("the visibility set with no link to Glyphh"),
+    answered("the visibility set on a local rrotor"),
+  ]);
+  assert.equal(await rt.visibility(), "private");
+  asked(calls[0], "the visibility");
+  assert.equal(await rt.setVisibility("public"), "public");
+  asked(calls[1], "the visibility set");
+  assert.deepEqual(calls[1].body, { visibility: "public" });
+  for (const [name, code, status] of [
+    ["the visibility set by a caller", "E_ADMIN", 403],
+    ["the visibility set with no link to Glyphh", "E_LINK_OFFLINE", 409],
+    ["the visibility set on a local rrotor", "E_NOT_SELF_HOSTED", 400],
+  ]) {
+    await assert.rejects(rt.setVisibility("public"), (e) => e instanceof RrotorError && e.code === code && e.status === status);
+    asked(calls.at(-1), name);
+  }
+  assert.equal(calls.length, 5);
+  await assert.rejects(rt.setVisibility("Public"), (e) => e instanceof RrotorError && e.code === "E_BAD_REQUEST");
+  assert.equal(calls.length, 5);
+  assert.deepEqual(VISIBILITIES, ["private", "public"]);
 });
 
 for (const [name, error] of [
