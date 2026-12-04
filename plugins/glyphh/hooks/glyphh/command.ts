@@ -2,7 +2,7 @@
 // line saying where things stand (in a terminal, the sign-in link too).
 import type { GlyphhSection } from '../../types'
 import { initAccount, signOut } from './account'
-import { openSection } from './actions'
+import { openSection, runRrotorUpdate } from './actions'
 import { publishFromCommand } from './apps'
 import { parseHostCommand, runHosting, USAGE_HOST } from './hosting'
 import { linkFromCommand } from './link'
@@ -16,7 +16,7 @@ import { shownSections } from './state'
 
 export const ASK_CLAUDE = 'Or ask Claude: "sign in to Glyphh".'
 
-export const USAGE_RROTOR = '/glyphh [login | logout | account | org | plan | billing | apps | publish <file> | link | host ...]'
+export const USAGE_RROTOR = '/glyphh [login | logout | account | org | plan | billing | apps | publish <file> | link | update | host ...]'
 /** rrotor switched off (GLYPHH_RROTOR=0, ./shelved): no apps, publish, link or host. */
 export const USAGE_SHELVED = '/glyphh [login | logout | account | org | plan | billing]'
 export const usage = (rrotor: boolean) => (rrotor ? USAGE_RROTOR : USAGE_SHELVED)
@@ -53,6 +53,8 @@ export async function glyphhCommand(gh: Host, args: string): Promise<{ text: str
     if ((await gh.state.auth.get()).status !== 'in') return { text: `Sign in to Glyphh first: /glyphh signin\n${ASK_CLAUDE}` }
     return { text: (await linkFromCommand(gh)).text }
   }
+  // /glyphh update: this machine's rrotor moved to the release this plugin pins (the Runtimes page's Upgrade says so).
+  if (rrotor && arg === 'update') return { text: (await runRrotorUpdate(gh)).text }
   // /glyphh host ...: the org's Glyphh-hosted rrotor (./hosting): shown, made on a hosted plan, resized, started,
   // stopped, or deleted with its name typed again.
   if (rrotor && /^host(ing)?(\s|$)/.test(arg)) {

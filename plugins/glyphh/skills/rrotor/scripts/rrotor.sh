@@ -6,6 +6,8 @@
 #   rrotor.sh connect            # adds rrotor's /mcp to Claude Code (user scope), the token read from its file; then links
 #   rrotor.sh link               # links rrotor to Glyphh: the runtime token from the server (this machine's sign-in) handed to rrotor
 #   rrotor.sh update             # the rrotor release this plugin pins: pulled, the container made again on its volume, linked
+#   rrotor.sh auto-update on|off # on: each Claude Code session start runs `auto` (the glyphh plugin's SessionStart hook)
+#   rrotor.sh auto               # with auto update on and the running rrotor behind the pinned release: update; else nothing
 #   rrotor.sh status | start | stop
 #   rrotor.sh deploy FOLDER [COMMIT]   # a program's folder at a commit (HEAD), as a git bundle
 #   rrotor.sh uninstall [--purge]      # the container; --purge also its volume (every program, run and secret) and the token
@@ -16,7 +18,7 @@
 # {"ok": false, "error": ...}.
 set -eu
 
-PINNED_VERSION="1.1.0"                    # the rrotor release this plugin release was made against (CI holds it equal to hooks/glyphh/rrotor.ts)
+PINNED_VERSION="1.1.1"                  # the rrotor release this plugin release was made against (CI holds it equal to hooks/glyphh/rrotor.ts)
 IMAGE_REPO="ghcr.io/glyphh-ai/rrotor"
 NAME="glyphh-rrotor"
 VOLUME="glyphh-rrotor-data"
@@ -37,6 +39,7 @@ fail() { say "{\"ok\": false, \"error\": \"$(json_str "$1")\"}"; exit 1; }
 PORT=7777
 IMAGE_OVERRIDE=""                           # a developer's own image (--image); empty: the pinned release
 CHOICE="${RROTOR_RUNTIME:-auto}"
+AUTO_UPDATE=off                             # on: updated to the pinned release when a Claude Code session starts
 if [ -f "$SETTINGS" ]; then
   # shellcheck disable=SC1090
   . "$SETTINGS"
@@ -46,7 +49,7 @@ IMAGE=""
 keep_settings() {
   mkdir -p "$HOME_DIR"
   umask 077
-  printf 'PORT=%s\nIMAGE_OVERRIDE=%s\nCHOICE=%s\n' "$PORT" "$IMAGE_OVERRIDE" "$CHOICE" >"$SETTINGS"
+  printf 'PORT=%s\nIMAGE_OVERRIDE=%s\nCHOICE=%s\nAUTO_UPDATE=%s\n' "$PORT" "$IMAGE_OVERRIDE" "$CHOICE" "$AUTO_UPDATE" >"$SETTINGS"
 }
 
 # --- which container runtime (Apple's container, then OrbStack, then Docker) -----------------------------------------
@@ -349,6 +352,35 @@ cmd_link() {
   say "{\"ok\": true, \"link\": \"$(json_str "$LINK_RESULT")\", \"runtime_id\": \"$(json_str "$LINK_RUNTIME")\", \"shows\": \"the platform's Runtimes page, its apps in the organisation's catalogue, the organisation's licence key\"}"
 }
 
+# Whether a running rrotor's version is a release before the pinned one (a dev build's odd version never is).
+is_behind() {
+  printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || return 1
+  [ "$1" != "$PINNED_VERSION" ] && [ "$(printf '%s\n%s\n' "$1" "$PINNED_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$1" ]
+}
+
+cmd_auto_update() {
+  case "${1:-}" in
+    on | off) AUTO_UPDATE="$1" ;;
+    *) fail "auto-update on|off" ;;
+  esac
+  keep_settings
+  say "{\"ok\": true, \"auto_update\": \"$AUTO_UPDATE\", \"pinned\": \"$PINNED_VERSION\"}"
+}
+
+# What the glyphh plugin's SessionStart hook runs, in the background, while auto update is on: the running rrotor
+# updated to the pinned release when it is behind it; nothing (and no container runtime asked) otherwise.
+cmd_auto() {
+  skip() { say "{\"ok\": true, \"updated\": false, \"why\": \"$1\"}"; }
+  [ "$AUTO_UPDATE" = on ] || { skip "auto update is off"; return; }
+  [ -z "$IMAGE_OVERRIDE" ] || { skip "it runs your own image"; return; }
+  [ -s "$TOKEN_FILE" ] || { skip "not installed"; return; }
+  curl -fsS --max-time 2 "$(url)/healthz" >/dev/null 2>&1 || { skip "not running"; return; }
+  header_file
+  version="$(api GET /v1/health | json_field version)"
+  is_behind "$version" || { skip "on $version"; return; }
+  cmd_update
+}
+
 cmd_status() {
   detect
   set -- $(found_state)
@@ -363,7 +395,7 @@ cmd_status() {
     link_state
   fi
   behind=false
-  [ -n "$version" ] && [ "$version" != "$PINNED_VERSION" ] && [ "$(printf '%s\n%s\n' "$version" "$PINNED_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$version" ] && behind=true
+  is_behind "$version" && behind=true
   say "{\"ok\": true, \"runtime\": \"$KIND\", \"container\": \"$1\", \"answering\": $up, \"version\": \"$(json_str "$version")\", \"pinned\": \"$PINNED_VERSION\", \"update_available\": $behind, \"image\": \"$(json_str "$3")\", \"url\": \"$(url)\", \"link\": \"$(json_str "${LINK_STATE:-unknown}")\", \"runtime_id\": \"$(json_str "$LINK_RUNTIME")\"}"
 }
 
@@ -446,10 +478,12 @@ case "${1:-}" in
   link) cmd_link ;;
   status) cmd_status ;;
   update) cmd_update ;;
+  auto-update) shift; cmd_auto_update "$@" ;;
+  auto) cmd_auto ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
   uninstall) shift; cmd_uninstall "$@" ;;
   deploy) shift; cmd_deploy "$@" ;;
   mcp-command) mcp_command; printf '\n' ;;
-  *) say "usage: rrotor.sh install|connect|link|update|status|start|stop|uninstall [--purge]|deploy FOLDER [COMMIT]|mcp-command"; exit 2 ;;
+  *) say "usage: rrotor.sh install|connect|link|update|auto-update on|off|auto|status|start|stop|uninstall [--purge]|deploy FOLDER [COMMIT]|mcp-command"; exit 2 ;;
 esac

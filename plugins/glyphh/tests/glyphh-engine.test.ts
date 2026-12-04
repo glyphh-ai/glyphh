@@ -42,8 +42,8 @@ function world(on: On, surface: 'terminal' | 'desktop', rrotor = true) {
     if (String(e.argv[1]).endsWith('/skills/rrotor/scripts/rrotor.sh') && e.argv[2] === 'update') {
       // The rrotor skill's script: the pinned release pulled and run, the link kept.
       const from = server.s.rrotor.version
-      server.s.rrotor.version = '1.1.0'
-      const out = JSON.stringify({ ok: true, from, to: '1.1.0', link: server.s.rrotor.link })
+      server.s.rrotor.version = '1.1.1'
+      const out = JSON.stringify({ ok: true, from, to: '1.1.1', link: server.s.rrotor.link })
       return { value: { exitCode: 0, stdout: `${out}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     return { value: { exitCode: 0, stdout: 'testmac', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -247,13 +247,18 @@ for (const surface of SURFACES) {
     expect(w.server.s.tokens).toEqual([{ runtime_id: 'rt-local-1', token: 'rtok-1' }])
 
     // 0.2.0 is behind the release this plugin pins: the row says so and offers update, which runs the skill's script.
-    expect(await ui.find({ type: 'Text', text: 'Update to 1.1.0' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Update to 1.1.1' })).toBeDefined()
     expect((await ui.find({ type: 'Button', key: 'rrotor-update' }))?.props.label).toBe('update')
     await ui.press({ key: 'rrotor-update' })
     expect(w.ran.some(argv => argv[0] === 'sh' && String(argv[1]).endsWith('/skills/rrotor/scripts/rrotor.sh') && argv[2] === 'update')).toBe(true)
-    expect(await ui.find({ type: 'Text', text: 'rrotor updated from 0.2.0 to 1.1.0. Claude Code loads its tools again at /mcp or its next start.' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Linked as rt-local-1 (rrotor 1.1.0)' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'rrotor updated from 0.2.0 to 1.1.1. Claude Code loads its tools again at /mcp or its next start.' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Linked as rt-local-1 (rrotor 1.1.1)' })).toBeDefined()
     expect(await ui.find({ type: 'Button', key: 'rrotor-update' })).toBeUndefined()
+
+    // /glyphh update, the command the platform's Runtimes page gives: the same script, answered in a line.
+    const updated = (await $.command.run({ command: 'glyphh', args: 'update' } as unknown as CommandRunInput)) as { text: string }
+    expect(updated.text).toBe('rrotor updated from 1.1.1 to 1.1.1. Claude Code loads its tools again at /mcp or its next start.')
+    expect(w.ran.filter(argv => argv[2] === 'update')).toHaveLength(2)
   })
 
   test(`${surface}: Plan shows the cloud use and the plans' caps; Billing offers checkout, Talk to us and no seats`, async ($, on) => {

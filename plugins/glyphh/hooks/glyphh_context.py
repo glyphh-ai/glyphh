@@ -7,10 +7,12 @@ Claude by two Claude Code hooks, standard library only:
 
 Both ask the Glyphh server (POST /v1/me/glyphh/context, docs/specs/templates.md in glyphh-ai/server) with this
 install's token from ~/.glyphh/install.json, at GLYPHH_SERVER_URL or https://api.glyphh.ai. Signed out, with nothing
-installed, offline or slow, they say nothing: a hook never stands in the way of a prompt."""
+installed, offline or slow, they say nothing: a hook never stands in the way of a prompt. With the local rrotor's
+auto update on, `session` also starts its update in the background (auto_update_rrotor)."""
 
 import json
 import os
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -21,7 +23,7 @@ TIMEOUT = 4.0  # seconds; the hook's own timeout in hooks.json is longer
 PROMPT_MAX = 2000
 EVENTS = {"session": "SessionStart", "prompt": "UserPromptSubmit"}
 # Cloudflare in front of api.glyphh.ai refuses urllib's own User-Agent (error 1010, a 403), so the hook names itself
-USER_AGENT = "glyphh-hook/4.2.1"
+USER_AGENT = "glyphh-hook/4.3.0"
 
 
 def token() -> str | None:
@@ -45,11 +47,32 @@ def context(bearer: str, prompt: str | None) -> str:
         return str(json.load(res).get("context") or "")
 
 
+def auto_update_rrotor() -> bool:
+    """With the local rrotor's auto update on (`rrotor.sh auto-update on`, kept in ~/.glyphh/rrotor/install.env),
+    `rrotor.sh auto` started apart from this hook, so a pull never holds up the session: it updates rrotor when it is
+    behind the release this plugin pins. Answers whether it was started."""
+    try:
+        on = "AUTO_UPDATE=on" in (HOME / "rrotor" / "install.env").read_text().splitlines()
+    except OSError:
+        return False
+    script = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).parent.parent) / "skills/rrotor/scripts/rrotor.sh"
+    if not on or not script.is_file():
+        return False
+    quiet = subprocess.DEVNULL
+    try:
+        subprocess.Popen(["sh", str(script), "auto"], stdin=quiet, stdout=quiet, stderr=quiet, start_new_session=True)
+    except OSError:
+        return False
+    return True
+
+
 def main(mode: str) -> None:
     try:
         hook = json.load(sys.stdin)
     except ValueError:
         hook = {}
+    if mode == "session":
+        auto_update_rrotor()
     bearer = token()
     prompt = (hook.get("prompt") or "").strip() if mode == "prompt" else None
     if not bearer or (mode == "prompt" and not prompt):
