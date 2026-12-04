@@ -4,6 +4,7 @@ import type { GlyphhSection } from '../../types'
 import { initAccount, signOut } from './account'
 import { openSection } from './actions'
 import { publishFromCommand } from './apps'
+import { parseHostCommand, runHosting, USAGE_HOST } from './hosting'
 import { linkFromCommand } from './link'
 import { openUrl } from './open'
 import { resumePolling } from './device'
@@ -15,8 +16,8 @@ import { shownSections } from './state'
 
 export const ASK_CLAUDE = 'Or ask Claude: "sign in to Glyphh".'
 
-export const USAGE_RROTOR = '/glyphh [login | logout | account | org | plan | billing | apps | publish <file> | link]'
-/** rrotor switched off (GLYPHH_RROTOR=0, ./shelved): no apps, publish or link. */
+export const USAGE_RROTOR = '/glyphh [login | logout | account | org | plan | billing | apps | publish <file> | link | host ...]'
+/** rrotor switched off (GLYPHH_RROTOR=0, ./shelved): no apps, publish, link or host. */
 export const USAGE_SHELVED = '/glyphh [login | logout | account | org | plan | billing]'
 export const usage = (rrotor: boolean) => (rrotor ? USAGE_RROTOR : USAGE_SHELVED)
 
@@ -51,6 +52,14 @@ export async function glyphhCommand(gh: Host, args: string): Promise<{ text: str
   if (rrotor && arg === 'link') {
     if ((await gh.state.auth.get()).status !== 'in') return { text: `Sign in to Glyphh first: /glyphh signin\n${ASK_CLAUDE}` }
     return { text: (await linkFromCommand(gh)).text }
+  }
+  // /glyphh host ...: the org's Glyphh-hosted rrotor (./hosting): shown, made on a hosted plan, resized, started,
+  // stopped, or deleted with its name typed again.
+  if (rrotor && /^host(ing)?(\s|$)/.test(arg)) {
+    if ((await gh.state.auth.get()).status !== 'in') return { text: `Sign in to Glyphh first: /glyphh signin\n${ASK_CLAUDE}` }
+    const asked = parseHostCommand(arg.replace(/^host(ing)?\s*/, ''))
+    if (!asked) return { text: `Usage: ${USAGE_HOST}` }
+    return { text: (await runHosting(gh, asked)).text }
   }
   // /glyphh login and logout stay inline in the chat (their reply row draws the
   // sign-in); only the other sections open the side panel.

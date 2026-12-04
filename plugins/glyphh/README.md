@@ -14,7 +14,7 @@ the organisation's licence key, which adds only signing in through Glyphh, Glyph
 catalogue review).
 
 `GLYPHH_RROTOR=0` in Claude Code's environment hides rrotor's parts of the panel (the Apps section,
-`/glyphh publish`, `/glyphh link` and the Account section's rrotor row).
+`/glyphh publish`, `/glyphh link`, `/glyphh host` with the `glyphh_hosting` tool, and the Account section's rrotor row).
 
 ```
 /plugin marketplace add glyphh-ai/glyphh
@@ -46,6 +46,12 @@ The skills and the ledger work without the variable; without it, sign-in from th
 | `/glyphh [section]` | The panel: Sign in, Account, Org, Plan, Billing, Apps. Where another command or skill has the name, it is `/glyphh-account` |
 | `/glyphh publish <file> [--name n] [--title t] [--description d] [--type t] [--roles a,b]` | One file Claude wrote, a page (`.html`, `.jsx`, `.tsx`), a document (`.md`, `.pdf`), a diagram (`.mmd`, `.svg`) or an image (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`), to the local rrotor (`POST /v1/apps` on `127.0.0.1:7777`, the token from `~/.glyphh/rrotor/token`) as an app awaiting review; the reply says the type, the version, who reviews it and the Open link. The type follows the extension unless `--type` (page, dashboard, doc, diagram, deck, design) says it; a PDF or an image goes as base64; any other file is refused before rrotor is called. The name comes from the title (the page's `<title>` or first heading, else the file's name) when not given; roles default to everyone |
 | `/glyphh link` | This machine's rrotor linked to Glyphh: the server issues the local runtime's token to this install (`POST /v1/runtime/local`, rotated each time), rrotor takes it (`PUT /v1/runtime/token` on `127.0.0.1:7777`) and connects out; the reply says when it is online. Linked, it shows on the platform's Runtimes page, its apps reach the organisation's catalogue, and the organisation's people sign in to it with Glyphh. The Account section's **link** does the same |
+| `/glyphh host [show]` | Your organisation's Glyphh-hosted rrotor (`GET /v1/hosting/rrotor`: its address, state, size, link and this month's running time) and the hosted plans with their monthly prices from `GET /v1/plans` (Hosted Micro $29.99, Small $99, Standard $199, Performance $399) |
+| `/glyphh host create [<slug>] <size>` | A hosted rrotor at `https://<slug>.glyphh.app` (the slug left out, the server makes it from the org's name), of size `micro`, `small`, `standard` or `performance`. **It costs money:** the org moves to that size's paid monthly hosted plan first (`POST /v1/billing/plan` with the card on file; an org not subscribed yet gets Stripe Checkout opened, `POST /v1/billing/checkout`, and runs the command again once it is paid), then the rrotor is made (`POST /v1/hosting/rrotor`) and added to Claude Code as `rrotor-<slug>` (`claude mcp add --transport http --scope user rrotor-<slug> https://<slug>.glyphh.app/mcp`; no token: you sign in through Glyphh at `/mcp`). The org's admin only |
+| `/glyphh host resize <size>` | The org moved to that size's hosted plan (prorated) and the machine with it; Fly restarts it |
+| `/glyphh host start`, `/glyphh host stop` | Started; stopped (its running time stops counting, its volume is still charged, a request at its address starts it again) |
+| `/glyphh host delete <slug>` | Deleted only with its slug typed: its machine, volume and snapshots go (`DELETE /v1/hosting/rrotor?confirm=<slug>`) and `rrotor-<slug>` leaves Claude Code. The plan stays until you change it (`/glyphh billing`) |
+| *"host a rrotor"*, *"make a rrotor on Glyphh"* | The same through Claude (the rrotor skill and the mod's `glyphh_hosting` tool), which says the plan and its monthly price and waits for your yes before it creates or resizes, and deletes only with the slug you type |
 | `/glyphh signin`, `/glyphh signout` | Sign in by device flow (the code and link are also printed); sign this device out |
 | *"sign in to Glyphh"* | The same sign-in from the chat (the `glyphh-sign-in` skill and the mod's `glyphh_login` tool) |
 
@@ -150,6 +156,7 @@ registry value or `wmic csproduct` on Windows), else the primary network interfa
 | `/bin/rm -f` | Removes `install.json` when you sign out |
 | `osascript` | On the desktop, clicks View > Show Browser in Claude so the sign-in page can be seen; without Accessibility permission nothing happens |
 | `sh skills/rrotor/scripts/rrotor.sh update` | When you press Update on the rrotor row in the Account section |
+| `claude mcp add --transport http --scope user rrotor-<slug> https://<slug>.glyphh.app/mcp`, `claude mcp remove --scope user rrotor-<slug>` | When you make your hosted rrotor (`/glyphh host create` or `glyphh_hosting`), and remove it when you delete it: the one change it makes to Claude Code's own settings |
 
 The command hooks run `python3` on `hooks/ledger.py` and `hooks/glyphh_context.py`. The plugin ships no local MCP server
 and no built or bundled code: every file is the readable source that runs. `.mcp.json` names one server,
@@ -157,15 +164,18 @@ and no built or bundled code: every file is the readable source that runs. `.mcp
 you ask of it goes to that address once you have signed in to it by OAuth.
 
 **What it writes.** Only under `~/.glyphh`: the files above and two small logs, `open-log.txt` (whether a page opened)
-and `ask-log.txt` (a prompt that could not be submitted). It edits no build, start-up, settings or instructions file.
+and `ask-log.txt` (a prompt that could not be submitted). It edits no build, start-up, settings or instructions file, except that making or deleting a hosted rrotor adds or
+removes its MCP server through `claude mcp` (above).
 It reads its own `plugin.json` for its version and, with rrotor shown, a file you name to publish.
 
 **What it asks of Claude.** The mod calls one tool itself, `preview_start` on Claude's browser pane, to open the Glyphh
 sign-in page. If that is refused it submits one prompt asking Claude to open that page in the pane; the prompt holds
 that instruction and the page's address, nothing else.
 
-**How it touches tool calls.** The mod registers one tool, `glyphh_login`, and answers it itself: it starts the sign-in
-and returns its state; it sees no other tool call. The ledger's `PostToolUse` hooks read
+**How it touches tool calls.** The mod registers two tools and answers them itself: `glyphh_login` starts the sign-in
+and returns its state; `glyphh_hosting` (with rrotor shown) shows, makes, resizes, starts, stops or deletes the
+organisation's hosted rrotor, refusing to create or resize until Claude passes `agreed` (your yes to the price) and to
+delete unless `confirm` is its slug. It sees no other tool call. The ledger's `PostToolUse` hooks read
 Edit, Write, MultiEdit and Read calls and keep what they record on your computer.
 
 ## Run it locally
@@ -211,6 +221,7 @@ through the engine on both surfaces.
 | `hooks/glyphh/apps.ts`, `rrotor.ts`, `sections/apps.tsx` | The catalogue's cards, search, type filter, paging and reviews; `/glyphh publish` (the type by extension, binary files as base64); the one call to the local rrotor (`POST /v1/apps`) |
 | `hooks/glyphh/link.ts` | This machine's rrotor linked to Glyphh: its health, the token from `POST /v1/runtime/local` handed to `PUT /v1/runtime/token`, the wait for it to connect; `/glyphh link` |
 | `skills/` | `ada/SKILL.md` (with `references/spec.md` and `references/tuning.md`), `glyphh-sign-in/SKILL.md`, `glyphh-cli/SKILL.md`, `glyphh-memory/SKILL.md`, `rrotor/SKILL.md` (with `scripts/rrotor.sh`), `rrotor-programs/SKILL.md`, `rrotor-graph/SKILL.md`, `publish/SKILL.md` |
+| `hooks/glyphh/hosting.ts` | The organisation's Glyphh-hosted rrotor: `/glyphh host` and the `glyphh_hosting` tool; the hosted plans from `/v1/plans`, the plan change or checkout before it is made, `claude mcp add` of its `/mcp` |
 | `hooks/glyphh/shelved.ts` | The switch (`GLYPHH_RROTOR=0`) that hides the panel's rrotor parts |
 | `types/index.d.ts` | The account's types and the `$.state` contract |
 
