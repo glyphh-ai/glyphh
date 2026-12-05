@@ -39,6 +39,8 @@ DEFAULT_RUNTIME_URL = "http://127.0.0.1:7777"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 #: How long, in seconds, `Runtime.wait` waits for a run to end before it raises (the run goes on).
 RUN_TIMEOUT = 1200.0
+#: Who may connect to a rrotor: its org's members only (the default), or anyone with a Glyphh account as a caller.
+VISIBILITIES = ("private", "public")
 
 
 def token_path(home: Optional[Path] = None) -> Path:
@@ -659,6 +661,19 @@ class Runtime:
         server. A self-hosted rrotor before 0.11.0: LocalOnlyError. A bad key: LicenceError."""
         got = self._call("PUT", "/v1/licence", raw=key.strip().encode())
         return {"licence": Licence.of(got["licence"]), "kept": bool(got.get("kept"))}
+
+    def visibility(self) -> str:
+        """Who may connect to this rrotor (`GET /v1/visibility`): `private`, only its org's members (the default), or
+        `public`, anyone with a Glyphh account, as a plain caller and never its admin. Glyphh keeps the setting."""
+        return str(self._call("GET", "/v1/visibility")["visibility"])
+
+    def set_visibility(self, value: str) -> str:
+        """Make this rrotor `public` or `private` (`PUT /v1/visibility`); answers the setting now kept. The admin's
+        alone (else E_ADMIN). A rrotor with no live link to Glyphh, which keeps the setting: E_LINK_OFFLINE. A local
+        rrotor, which has no public address (only a self-hosted or a hosted one has): E_NOT_SELF_HOSTED."""
+        if value not in VISIBILITIES:
+            raise RrotorError("E_BAD_REQUEST", f"A rrotor's visibility is private or public, not {value!r}.")
+        return str(self._call("PUT", "/v1/visibility", {"visibility": value})["visibility"])
 
     # programs
 

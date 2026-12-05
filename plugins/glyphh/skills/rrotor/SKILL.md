@@ -166,6 +166,12 @@ The person can do the same themselves with `/glyphh host` (`show`, `create [<slu
 `E_CONFLICT` (one already, or the slug taken), `E_UNAVAILABLE` `hosting_off` (Glyphh is not selling hosting right
 now). A hosted rrotor needs no `rrotor.sh`: no container, no local token, no `link` (it is linked by Glyphh).
 
+**Public or private.** A hosted or self-hosted rrotor is `private` by default (only its org's members may connect);
+`public` lets anyone with a Glyphh account connect as a plain caller, never its admin. Glyphh keeps the setting.
+Through the Glyphh connector, the org's admin sets it with `runtime_visibility {visibility, runtime_id?}` (no
+`runtime_id`: the org's hosted rrotor; a self-hosted one's id comes from `self_runtimes`); on the rrotor itself, with
+its `visibility` tool (below). Making one public is the person's decision: ask, never on your own.
+
 ## Using it
 
 Once connected, rrotor's tools are `mcp__rrotor__*`:
@@ -188,6 +194,7 @@ Once connected, rrotor's tools are `mcp__rrotor__*`:
 | `schedules_list`, `schedule_pause`, `schedule_resume` `{program, name}` | The schedules rrotor fires itself: next fire, last run, skips, paused or not |
 | `runs_dead {program?}`, `run_replay {id}` | The triggers' dead letter (events whose runs failed past their `retry`, or that their chain refused), newest first; one run again as a fresh chain, the admin's alone (below) |
 | `connections_list {program?}`, `connection_test {program, connection}` | Each program's connections (the kind, the server or app, the tools in scope, whether its credential or licence is in place; never a secret); one `tools/list` of a connection's server, each tool with `in_scope` (below) |
+| `visibility {visibility?}` | Who may connect: `private` (its org's members, the default) or `public` (anyone with a Glyphh account, as a plain caller). With none, read; with one, set, the admin's alone (`E_ADMIN`), refused while it has no live link to Glyphh (`E_LINK_OFFLINE`) and on a local rrotor (`E_NOT_SELF_HOSTED`: only a self-hosted or a hosted one has a public address) |
 | `license_show` | The licence held: `none`, `valid`, `expired` or `bad`, with `licensed`, its tier and expiry; never the key (below) |
 | `clis_list`, `cli_run {cli, args, stdin?, files?}` | The CLIs (`builtin`, `signed_in` for the caller, `agent`); one command: exit code, stdout, stderr and the files it made, or `needs_approval` |
 | `cli_login {cli}` | Signs a CLI in from the person's phone, into their own HOME on the rrotor (each signed-in person signs in as themselves) |
@@ -249,6 +256,7 @@ admin's own changes never wait.
   `edges` it alone wrote, `shared_nodes` and `shared_edges` another writer wrote too); `program_purge`, or `purge`
   on a revoke, a removal or an approved removal, deletes what it alone wrote and empties its data folder while it
   has no active version. Not undone. What it recorded to Ada models stays with the model.
+- The admin also says who may connect: `visibility {visibility: "public"}` or `"private"` (above).
 - Not the admin: `E_ADMIN`.
 
 ### Applets: pages in the conversation
