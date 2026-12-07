@@ -1,0 +1,403 @@
+{
+  "title": "The Enterprise AI Architecture",
+  "checked": "2026-12-07",
+  "views": [
+    { "id": "market", "name": "Full landscape", "about": "Every layer with the vendors that matter in it today." },
+    { "id": "aws", "name": "AWS stack", "about": "The same seven layers built on AWS services." },
+    { "id": "open", "name": "Open stack", "about": "The same seven layers built from open source and open weights." }
+  ],
+  "layers": [
+    {
+      "id": "data",
+      "name": "Data",
+      "tagline": "Where the business actually lives.",
+      "about": "The systems of record that run the company and the lake or warehouse that gathers what they know. Every answer an agent gives is only as good as what sits here, so this is the ground the rest of the stack stands on.",
+      "zones": [
+        {
+          "id": "systems",
+          "name": "Systems of record",
+          "items": [
+            { "id": "salesforce", "name": "Salesforce", "by": "Salesforce", "icon": "salesforce", "about": "Customers, deals and service cases: the CRM most enterprises run on.", "url": "https://www.salesforce.com", "in": ["market", "aws", "open"] },
+            { "id": "sap", "name": "SAP", "by": "SAP", "icon": "sap", "color": "#3fa9f5", "about": "Finance, supply chain and manufacturing: the ERP at the core of large companies.", "url": "https://www.sap.com", "in": ["market", "aws", "open"] },
+            { "id": "workday", "name": "Workday", "by": "Workday", "icon": "workday", "about": "People, payroll and finance.", "url": "https://www.workday.com", "in": ["market", "aws", "open"] },
+            { "id": "servicenow", "name": "ServiceNow", "by": "ServiceNow", "mono": "SN", "color": "#62d84e", "about": "IT and employee service: tickets, assets, approvals and workflows.", "url": "https://www.servicenow.com", "in": ["market", "aws", "open"] },
+            { "id": "oracle", "name": "Oracle", "by": "Oracle", "icon": "oracle", "about": "Databases and the Fusion applications for finance, HR and supply chain.", "url": "https://www.oracle.com", "in": ["market", "aws"] },
+            { "id": "netsuite", "name": "NetSuite", "by": "Oracle", "mono": "N", "color": "#7ab8d8", "about": "Cloud ERP for mid-size companies.", "url": "https://www.netsuite.com" },
+            { "id": "m365", "name": "Microsoft 365", "by": "Microsoft", "icon": "microsoft", "about": "Mail, documents, Teams and SharePoint: where most of the unstructured knowledge sits.", "url": "https://www.microsoft.com/microsoft-365", "in": ["market", "aws", "open"] },
+            { "id": "google-workspace", "name": "Google Workspace", "by": "Google", "icon": "google", "about": "Mail, Docs, Sheets and Drive.", "url": "https://workspace.google.com" },
+            { "id": "slack", "name": "Slack", "by": "Salesforce", "icon": "slack", "about": "Where the work is talked about, and where many agents are asked for help.", "url": "https://slack.com" },
+            { "id": "atlassian", "name": "Atlassian", "by": "Atlassian", "icon": "atlassian", "color": "#4c9aff", "about": "Jira and Confluence: the record of what engineering is doing and why.", "url": "https://www.atlassian.com" },
+            { "id": "hubspot", "name": "HubSpot", "by": "HubSpot", "icon": "hubspot", "about": "Marketing, sales and service CRM.", "url": "https://www.hubspot.com" },
+            { "id": "zendesk", "name": "Zendesk", "by": "Zendesk", "icon": "zendesk", "color": "#78a300", "about": "Customer support tickets and conversations.", "url": "https://www.zendesk.com" }
+          ]
+        },
+        {
+          "id": "lake",
+          "name": "Data lake & warehouse",
+          "items": [
+            { "id": "snowflake", "name": "Snowflake", "by": "Snowflake", "icon": "snowflake", "about": "The cloud data platform: warehouse, lake and the governed home of the company's numbers.", "url": "https://www.snowflake.com", "in": ["market", "aws"] },
+            { "id": "databricks", "name": "Databricks", "by": "Databricks", "icon": "databricks", "about": "The lakehouse: data engineering, analytics and machine learning on one platform.", "url": "https://www.databricks.com", "in": ["market", "aws"] },
+            { "id": "bigquery", "name": "BigQuery", "by": "Google Cloud", "icon": "googlebigquery", "about": "Google's serverless data warehouse.", "url": "https://cloud.google.com/bigquery" },
+            { "id": "fabric", "name": "Microsoft Fabric", "by": "Microsoft", "icon": "azure", "about": "Microsoft's data platform: OneLake, warehouse and analytics in one service.", "url": "https://www.microsoft.com/microsoft-fabric" },
+            { "id": "s3", "name": "Amazon S3", "by": "AWS", "icon": "aws-s3", "about": "Object storage: the data lake under most of the cloud.", "url": "https://aws.amazon.com/s3/", "in": ["market", "aws"] },
+            { "id": "s3-tables", "name": "S3 Tables", "by": "AWS", "icon": "aws-s3", "about": "Managed Apache Iceberg tables stored in S3.", "url": "https://aws.amazon.com/s3/features/tables/", "in": ["aws"] },
+            { "id": "redshift", "name": "Amazon Redshift", "by": "AWS", "icon": "aws-redshift", "about": "The AWS data warehouse.", "url": "https://aws.amazon.com/redshift/", "in": ["aws"] },
+            { "id": "aurora", "name": "Amazon Aurora", "by": "AWS", "icon": "aws-aurora", "about": "Managed PostgreSQL and MySQL for the applications themselves.", "url": "https://aws.amazon.com/rds/aurora/", "in": ["aws"] },
+            { "id": "iceberg", "name": "Apache Iceberg", "by": "Apache Software Foundation", "icon": "apache", "color": "#6fb8e6", "about": "The open table format that lets any engine read the same lake.", "url": "https://iceberg.apache.org", "in": ["market", "aws", "open"] },
+            { "id": "postgres", "name": "PostgreSQL", "by": "PostgreSQL Global Development Group", "icon": "postgresql", "color": "#6d9bd1", "about": "The open source database behind a large share of business applications.", "url": "https://www.postgresql.org", "in": ["market", "open"] },
+            { "id": "mongodb", "name": "MongoDB", "by": "MongoDB", "icon": "mongodb", "about": "The document database.", "url": "https://www.mongodb.com" },
+            { "id": "clickhouse", "name": "ClickHouse", "by": "ClickHouse", "icon": "clickhouse", "about": "Open source column store for fast analytics.", "url": "https://clickhouse.com", "in": ["open"] },
+            { "id": "duckdb", "name": "DuckDB", "by": "DuckDB Foundation", "icon": "duckdb", "about": "An analytics database that runs inside your own process.", "url": "https://duckdb.org", "in": ["open"] },
+            { "id": "trino", "name": "Trino", "by": "Trino Software Foundation", "icon": "trino", "about": "Open source SQL engine that queries the lake and other stores in place.", "url": "https://trino.io", "in": ["open"] },
+            { "id": "minio", "name": "MinIO", "by": "MinIO", "icon": "minio", "about": "S3-compatible object storage you host yourself.", "url": "https://www.min.io", "in": ["open"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "movement",
+      "name": "Integration & ETL",
+      "tagline": "How data and actions move between systems.",
+      "about": "Two jobs side by side. Integration connects applications and carries out actions in them as they happen. ETL and pipelines move data in bulk into the lake and keep it fresh. Agents need both: one to act, one to know.",
+      "split": true,
+      "zones": [
+        {
+          "id": "integration",
+          "name": "Integration",
+          "items": [
+            { "id": "boomi", "name": "Boomi", "by": "Boomi", "icon": "boomi", "about": "Integration platform: connects applications, APIs and data, and now agents.", "url": "https://boomi.com/platform/", "in": ["market", "aws"] },
+            { "id": "workato", "name": "Workato", "by": "Workato", "mono": "W", "color": "#67eadd", "about": "Integration and automation platform with recipes across thousands of applications.", "url": "https://www.workato.com" },
+            { "id": "n8n", "name": "n8n", "by": "n8n", "icon": "n8n", "about": "Workflow automation you can host yourself, with source you can read.", "url": "https://n8n.io", "in": ["market", "open"] },
+            { "id": "make", "name": "Make", "by": "Make (Celonis)", "icon": "make", "about": "Visual automation across applications, formerly Integromat.", "url": "https://www.make.com" },
+            { "id": "mulesoft", "name": "MuleSoft", "by": "Salesforce", "icon": "mulesoft", "about": "API-led integration and API management.", "url": "https://www.mulesoft.com" },
+            { "id": "zapier", "name": "Zapier", "by": "Zapier", "icon": "zapier", "about": "Automation between thousands of SaaS applications.", "url": "https://zapier.com" },
+            { "id": "snaplogic", "name": "SnapLogic", "by": "SnapLogic", "mono": "SL", "color": "#4aa3ff", "about": "Integration platform for applications and data.", "url": "https://www.snaplogic.com" },
+            { "id": "eventbridge", "name": "Amazon EventBridge", "by": "AWS", "icon": "aws-eventbridge", "about": "The event bus that connects AWS services and SaaS applications.", "url": "https://aws.amazon.com/eventbridge/", "in": ["aws"] },
+            { "id": "step-functions", "name": "AWS Step Functions", "by": "AWS", "icon": "aws-step-functions", "about": "Workflows that orchestrate services step by step.", "url": "https://aws.amazon.com/step-functions/", "in": ["aws"] },
+            { "id": "appflow", "name": "Amazon AppFlow", "by": "AWS", "icon": "aws-appflow", "about": "Managed data flows between SaaS applications and AWS.", "url": "https://aws.amazon.com/appflow/", "in": ["aws"] },
+            { "id": "api-gateway", "name": "Amazon API Gateway", "by": "AWS", "icon": "aws-api-gateway", "about": "Publishes and protects the APIs that systems and agents call.", "url": "https://aws.amazon.com/api-gateway/", "in": ["aws"] },
+            { "id": "camel", "name": "Apache Camel", "by": "Apache Software Foundation", "icon": "apache-camel", "about": "Open source integration framework with hundreds of connectors.", "url": "https://camel.apache.org", "in": ["open"] },
+            { "id": "temporal", "name": "Temporal", "by": "Temporal Technologies", "icon": "temporal", "about": "Open source durable workflows: long-running steps that survive failure.", "url": "https://temporal.io", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "etl",
+          "name": "ETL & pipelines",
+          "items": [
+            { "id": "airflow", "name": "Apache Airflow", "by": "Apache Software Foundation", "icon": "apacheairflow", "color": "#17b9e6", "about": "The open source scheduler most data pipelines run on.", "url": "https://airflow.apache.org", "in": ["market", "open"] },
+            { "id": "boomi-data", "name": "Boomi Data Integration", "by": "Boomi", "icon": "boomi", "about": "ELT, change data capture and reverse ETL on the Boomi platform.", "url": "https://boomi.com/platform/boomi-data-integration/", "in": ["market", "aws"] },
+            { "id": "dbt", "name": "dbt", "by": "dbt Labs", "icon": "dbt", "about": "Transformations written as SQL models, tested and versioned like code.", "url": "https://www.getdbt.com", "in": ["market", "open"] },
+            { "id": "fivetran", "name": "Fivetran", "by": "Fivetran", "mono": "F", "color": "#4d9bff", "about": "Managed connectors that load SaaS and database data into the warehouse.", "url": "https://www.fivetran.com" },
+            { "id": "airbyte", "name": "Airbyte", "by": "Airbyte", "icon": "airbyte", "about": "Open source connectors for moving data into the lake.", "url": "https://airbyte.com", "in": ["market", "open"] },
+            { "id": "informatica", "name": "Informatica", "by": "Informatica", "icon": "informatica", "about": "Enterprise data integration, quality and governance.", "url": "https://www.informatica.com" },
+            { "id": "kafka", "name": "Apache Kafka", "by": "Apache Software Foundation", "icon": "apachekafka", "about": "The event log that streams what happens, as it happens.", "url": "https://kafka.apache.org", "in": ["market", "open"] },
+            { "id": "glue", "name": "AWS Glue", "by": "AWS", "icon": "aws-glue", "about": "Serverless ETL and the data catalog on AWS.", "url": "https://aws.amazon.com/glue/", "in": ["aws"] },
+            { "id": "mwaa", "name": "Amazon MWAA", "by": "AWS", "icon": "apacheairflow", "color": "#17b9e6", "about": "Managed Workflows for Apache Airflow: Airflow run by AWS.", "url": "https://aws.amazon.com/managed-workflows-for-apache-airflow/", "in": ["aws"] },
+            { "id": "msk", "name": "Amazon MSK", "by": "AWS", "icon": "aws-msk", "about": "Managed Apache Kafka on AWS.", "url": "https://aws.amazon.com/msk/", "in": ["aws"] },
+            { "id": "dagster", "name": "Dagster", "by": "Dagster Labs", "mono": "D", "color": "#8f84ff", "about": "Open source orchestrator built around data assets.", "url": "https://dagster.io", "in": ["open"] },
+            { "id": "spark", "name": "Apache Spark", "by": "Apache Software Foundation", "icon": "apachespark", "about": "The open source engine for large-scale data processing.", "url": "https://spark.apache.org", "in": ["open"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic",
+      "name": "Semantic & context layer",
+      "tagline": "What the data means, in words an agent can use.",
+      "about": "Raw tables do not tell an agent what 'revenue' or 'at risk' means. This layer does: MCP servers that expose data and actions as tools, semantic models that hold one governed definition of every metric, and retrieval that finds the right documents and memories. It sits under the trust layer, which decides who may use it.",
+      "zones": [
+        {
+          "id": "mcp",
+          "name": "MCP servers",
+          "items": [
+            { "id": "mcp-protocol", "name": "Model Context Protocol", "by": "Agentic AI Foundation", "icon": "mcp", "about": "The open protocol that lets any agent use any system's tools and data.", "url": "https://modelcontextprotocol.io", "in": ["market", "aws", "open"] },
+            { "id": "snowflake-mcp", "name": "Snowflake MCP server", "by": "Snowflake", "icon": "snowflake", "about": "Snowflake's managed MCP server: Cortex Agents, Analyst, Search and SQL as tools, inside your account.", "url": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp", "in": ["market", "aws"] },
+            { "id": "databricks-mcp", "name": "Databricks MCP", "by": "Databricks", "icon": "databricks", "about": "Managed MCP endpoints over the data and tools governed in Unity Catalog.", "url": "https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp" },
+            { "id": "dbt-mcp", "name": "dbt MCP server", "by": "dbt Labs", "icon": "dbt", "about": "Exposes dbt models and governed metrics to agents.", "url": "https://docs.getdbt.com/docs/dbt-ai/about-mcp", "in": ["market", "open"] },
+            { "id": "make-mcp", "name": "Make MCP Server", "by": "Make (Celonis)", "icon": "make", "about": "Turns Make scenarios into tools an agent can call.", "url": "https://www.make.com/en/mcp" },
+            { "id": "zapier-mcp", "name": "Zapier MCP", "by": "Zapier", "icon": "zapier", "about": "Thousands of application actions offered to agents over MCP.", "url": "https://docs.zapier.com/mcp/home" },
+            { "id": "n8n-mcp", "name": "n8n MCP", "by": "n8n", "icon": "n8n", "about": "n8n workflows served as MCP tools, and MCP tools used inside workflows.", "url": "https://docs.n8n.io/advanced-ai/mcp/accessing-n8n-mcp-server/", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "meaning",
+          "name": "Semantic layer",
+          "items": [
+            { "id": "snowflake-semantic", "name": "Snowflake Semantic Views", "by": "Snowflake", "icon": "snowflake", "about": "Metrics, dimensions and their business meaning defined once, in the warehouse.", "url": "https://docs.snowflake.com/en/user-guide/views-semantic/overview", "in": ["market", "aws"] },
+            { "id": "aws-context", "name": "AWS Context", "by": "AWS", "icon": "aws", "about": "A graph of the company's data, business terms, metrics and rules that agents reach over MCP.", "url": "https://www.aboutamazon.com/news/aws/aws-re-invent-2026-ai-news-updates", "in": ["market", "aws"] },
+            { "id": "uc-metrics", "name": "Unity Catalog metric views", "by": "Databricks", "icon": "databricks", "about": "Governed metric definitions in the Databricks catalog.", "url": "https://docs.databricks.com/aws/en/uc-semantics/metric-views/" },
+            { "id": "dbt-semantic", "name": "dbt Semantic Layer", "by": "dbt Labs", "icon": "dbt", "about": "Metrics defined in code with MetricFlow and served to every tool the same way.", "url": "https://www.getdbt.com/product/semantic-layer", "in": ["market", "open"] },
+            { "id": "cube", "name": "Cube", "by": "Cube Dev", "icon": "cube", "about": "A semantic layer between the warehouse and every consumer, people or agents.", "url": "https://cube.dev", "in": ["market", "open"] },
+            { "id": "atscale", "name": "AtScale", "by": "AtScale", "mono": "A", "color": "#59b7ff", "about": "Enterprise semantic layer with its own MCP server.", "url": "https://www.atscale.com" },
+            { "id": "ossie", "name": "Apache Ossie", "by": "Apache Software Foundation (incubating)", "icon": "apache", "color": "#e2725b", "about": "An open specification for exchanging semantic models, formerly Open Semantic Interchange.", "url": "https://ossie.apache.org", "in": ["market", "open"] }
+          ]
+        },
+        {
+          "id": "rag",
+          "name": "Retrieval & memory",
+          "items": [
+            { "id": "pinecone", "name": "Pinecone", "by": "Pinecone", "icon": "pinecone", "about": "Managed vector database for retrieval.", "url": "https://www.pinecone.io" },
+            { "id": "weaviate", "name": "Weaviate", "by": "Weaviate", "icon": "weaviate", "about": "Open source vector database.", "url": "https://weaviate.io", "in": ["market", "open"] },
+            { "id": "elastic", "name": "Elasticsearch", "by": "Elastic", "icon": "elasticsearch", "color": "#00bfb3", "about": "Search across text and vectors.", "url": "https://www.elastic.co" },
+            { "id": "neo4j", "name": "Neo4j", "by": "Neo4j", "icon": "neo4j", "about": "The graph database behind many knowledge graphs and GraphRAG.", "url": "https://neo4j.com", "in": ["market", "open"] },
+            { "id": "bedrock-kb", "name": "Bedrock Knowledge Bases", "by": "AWS", "icon": "bedrock", "about": "Managed retrieval over your documents for models on Bedrock.", "url": "https://aws.amazon.com/bedrock/knowledge-bases/", "in": ["aws"] },
+            { "id": "s3-vectors", "name": "Amazon S3 Vectors", "by": "AWS", "icon": "aws-s3", "about": "Vector storage built into S3.", "url": "https://aws.amazon.com/s3/features/vectors/", "in": ["aws"] },
+            { "id": "agentcore-memory", "name": "AgentCore Memory", "by": "AWS", "icon": "bedrock", "about": "Short- and long-term memory for agents.", "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html", "in": ["aws"] },
+            { "id": "opensearch", "name": "OpenSearch", "by": "OpenSearch Software Foundation", "icon": "opensearch", "color": "#4aa8e0", "about": "Open source search and vector engine, also offered as a managed AWS service.", "url": "https://opensearch.org", "in": ["aws", "open"] },
+            { "id": "pgvector", "name": "pgvector", "by": "Open source", "icon": "postgresql", "color": "#6d9bd1", "about": "Vector search inside PostgreSQL.", "url": "https://github.com/pgvector/pgvector", "in": ["open"] },
+            { "id": "qdrant", "name": "Qdrant", "by": "Qdrant", "icon": "qdrant", "about": "Open source vector database.", "url": "https://qdrant.tech", "in": ["open"] },
+            { "id": "llamaindex", "name": "LlamaIndex", "by": "LlamaIndex", "icon": "llamaindex", "about": "Open source framework for connecting models to your documents.", "url": "https://www.llamaindex.ai", "in": ["open"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trust",
+      "name": "Trust layer",
+      "tagline": "Every call is identified, checked, routed and logged.",
+      "about": "The control point of the whole stack. AI gateways and model routers sit between agents and models. MCP gateways sit between agents and tools. Identity, policy and guardrails decide what an agent may do, and observability keeps the record. Nothing above reaches anything below without passing through here.",
+      "zones": [
+        {
+          "id": "aigw",
+          "name": "AI gateways & model routers",
+          "items": [
+            { "id": "cloudflare-aigw", "name": "Cloudflare AI Gateway", "by": "Cloudflare", "icon": "cloudflare", "about": "One endpoint in front of every model provider: caching, rate limits, fallbacks and logs.", "url": "https://developers.cloudflare.com/ai-gateway/" },
+            { "id": "kong", "name": "Kong AI Gateway", "by": "Kong", "icon": "kong", "color": "#b7f34c", "about": "API gateway extended to govern model and MCP traffic.", "url": "https://konghq.com/products/kong-ai-gateway", "in": ["market", "open"] },
+            { "id": "boomi-aigw", "name": "Boomi AI Gateway", "by": "Boomi", "icon": "boomi", "about": "Control over AI and MCP traffic on the Boomi platform.", "url": "https://boomi.com/platform/ai-gateway/", "in": ["market", "aws"] },
+            { "id": "portkey", "name": "Portkey", "by": "Palo Alto Networks", "mono": "P", "color": "#7fb2ff", "about": "AI gateway with routing, guardrails and cost controls.", "url": "https://portkey.ai" },
+            { "id": "litellm", "name": "LiteLLM", "by": "BerriAI", "mono": "LL", "color": "#7fe0c8", "about": "Open source proxy that speaks one API to every model provider.", "url": "https://www.litellm.ai", "in": ["market", "open"] },
+            { "id": "openrouter", "name": "OpenRouter", "by": "OpenRouter", "icon": "openrouter", "about": "A marketplace and router across hundreds of models.", "url": "https://openrouter.ai" },
+            { "id": "vercel-aigw", "name": "Vercel AI Gateway", "by": "Vercel", "icon": "vercel", "about": "One key and one bill across model providers, with failover.", "url": "https://vercel.com/ai-gateway" },
+            { "id": "apigee", "name": "Apigee", "by": "Google Cloud", "icon": "googlecloud", "about": "Google's API management, used as an AI gateway.", "url": "https://cloud.google.com/apigee" },
+            { "id": "azure-apim", "name": "Azure API Management", "by": "Microsoft", "icon": "azure", "about": "Microsoft's API gateway with AI gateway policies.", "url": "https://azure.microsoft.com/products/api-management" },
+            { "id": "notdiamond", "name": "Not Diamond", "by": "Not Diamond", "mono": "ND", "color": "#d7c8ff", "about": "A model router that picks the best model for each prompt.", "url": "https://www.notdiamond.ai" },
+            { "id": "bedrock-gateway", "name": "Amazon Bedrock Gateway", "by": "AWS", "icon": "bedrock", "about": "Central model access, spend limits and task-based routing on Bedrock.", "url": "https://aws.amazon.com/bedrock/", "in": ["aws"] },
+            { "id": "agent-router", "name": "Agent Router", "by": "Agentic AI Foundation", "mono": "AR", "color": "#c59bff", "about": "Open source AI gateway built on Envoy, formerly Envoy AI Gateway.", "url": "https://theagentrouter.ai", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "mcpgw",
+          "name": "MCP gateways & registries",
+          "items": [
+            { "id": "cloudflare-mcp", "name": "Cloudflare MCP portals", "by": "Cloudflare", "icon": "cloudflare", "about": "One governed front door to a company's MCP servers.", "url": "https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/" },
+            { "id": "boomi-connect", "name": "Boomi Connect", "by": "Boomi", "icon": "boomi", "about": "Boomi's managed MCP gateway, with a registry of approved MCP servers.", "url": "https://boomi.com/platform/connect/", "in": ["market", "aws"] },
+            { "id": "workato-mcp", "name": "Workato Enterprise MCP", "by": "Workato", "mono": "W", "color": "#67eadd", "about": "Governed MCP servers built from Workato's connectors.", "url": "https://www.workato.com/agentic" },
+            { "id": "agent-fabric", "name": "MuleSoft Agent Fabric", "by": "Salesforce", "icon": "mulesoft", "about": "Registry, broker and governance for agents and MCP servers.", "url": "https://www.mulesoft.com/ai/agent-fabric" },
+            { "id": "docker-mcp", "name": "Docker MCP Gateway", "by": "Docker", "icon": "docker", "about": "Runs MCP servers in containers behind one gateway.", "url": "https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/", "in": ["market", "open"] },
+            { "id": "agentcore-gateway", "name": "AgentCore Gateway", "by": "AWS", "icon": "bedrock", "about": "Turns APIs and Lambda functions into MCP tools and fronts existing MCP servers.", "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html", "in": ["market", "aws"] },
+            { "id": "agentcore-registry", "name": "AgentCore Registry", "by": "AWS", "icon": "bedrock", "about": "The catalogue of approved agents, MCP servers, tools and skills.", "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html", "in": ["aws"] },
+            { "id": "contextforge", "name": "ContextForge", "by": "IBM (open source)", "mono": "CF", "color": "#78a9ff", "about": "Open source MCP gateway and registry.", "url": "https://github.com/IBM/mcp-context-forge", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "guard",
+          "name": "Identity, policy & guardrails",
+          "items": [
+            { "id": "okta", "name": "Okta", "by": "Okta", "icon": "okta", "about": "Identity for people, and now for the agents acting for them.", "url": "https://www.okta.com" },
+            { "id": "entra", "name": "Microsoft Entra", "by": "Microsoft", "icon": "microsoft", "about": "Microsoft's identity platform, with identities for agents.", "url": "https://www.microsoft.com/security/business/microsoft-entra" },
+            { "id": "greenlight", "name": "AWS Greenlight", "by": "AWS", "icon": "aws", "about": "Turns business rules written in plain language into checks an agent's tool calls cannot bypass.", "url": "https://aws.amazon.com/greenlight/", "in": ["market", "aws"] },
+            { "id": "prisma-airs", "name": "Prisma AIRS", "by": "Palo Alto Networks", "icon": "paloaltonetworks", "about": "Security for AI applications, models and agents.", "url": "https://www.paloaltonetworks.com/prisma/prisma-ai-runtime-security" },
+            { "id": "iam-agents", "name": "AWS IAM for agents", "by": "AWS", "icon": "aws-iam", "about": "Verifiable identities and scoped credentials for agents.", "url": "https://aws.amazon.com/iam/", "in": ["aws"] },
+            { "id": "agentcore-policy", "name": "AgentCore Policy", "by": "AWS", "icon": "bedrock", "about": "Deterministic rules on which tools an agent may call, and how.", "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html", "in": ["aws"] },
+            { "id": "bedrock-guardrails", "name": "Bedrock Guardrails", "by": "AWS", "icon": "bedrock", "about": "Content filters, PII masking and grounding checks around model calls.", "url": "https://aws.amazon.com/bedrock/guardrails/", "in": ["aws"] },
+            { "id": "keycloak", "name": "Keycloak", "by": "CNCF", "icon": "keycloak", "color": "#6fb5e8", "about": "Open source identity and access management.", "url": "https://www.keycloak.org", "in": ["open"] },
+            { "id": "opa", "name": "Open Policy Agent", "by": "CNCF", "mono": "OPA", "color": "#7dc3e8", "about": "Open source policy engine: rules as code, checked on every request.", "url": "https://www.openpolicyagent.org", "in": ["open"] },
+            { "id": "nemo", "name": "NeMo Guardrails", "by": "NVIDIA (open source)", "icon": "nvidia", "about": "Open source guardrails for what a model may say and do.", "url": "https://github.com/NVIDIA/NeMo-Guardrails", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "observe",
+          "name": "Observability & evals",
+          "items": [
+            { "id": "langfuse", "name": "Langfuse", "by": "Langfuse", "icon": "langfuse", "about": "Open source tracing, evaluation and prompt management for LLM applications.", "url": "https://langfuse.com", "in": ["market", "open"] },
+            { "id": "langsmith", "name": "LangSmith", "by": "LangChain", "icon": "langsmith", "about": "Tracing and evaluation for agents.", "url": "https://www.langchain.com/langsmith" },
+            { "id": "datadog", "name": "Datadog", "by": "Datadog", "icon": "datadog", "color": "#a37be8", "about": "Monitoring for the whole estate, including LLM calls and agents.", "url": "https://www.datadoghq.com" },
+            { "id": "wandb", "name": "Weights & Biases", "by": "CoreWeave", "icon": "wandb", "about": "Experiment tracking, evaluations and traces.", "url": "https://wandb.ai" },
+            { "id": "agentcore-obs", "name": "AgentCore Observability", "by": "AWS", "icon": "bedrock", "about": "Traces and monitoring for agents, over OpenTelemetry.", "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html", "in": ["aws"] },
+            { "id": "otel", "name": "OpenTelemetry", "by": "CNCF", "icon": "opentelemetry", "color": "#f5a800", "about": "The open standard for traces, metrics and logs.", "url": "https://opentelemetry.io", "in": ["open"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compute",
+      "name": "Models & hosting",
+      "tagline": "Where models are served, tuned and routed to, and where apps run.",
+      "about": "The machinery. Cloud model platforms serve the frontier models under your own account. Inference and fine-tuning services run open models fast and tune them on your data. App hosting is where the applications and agents you build actually live.",
+      "zones": [
+        {
+          "id": "platforms",
+          "name": "Model platforms",
+          "items": [
+            { "id": "bedrock", "name": "Amazon Bedrock", "by": "AWS", "icon": "bedrock", "about": "Managed access to foundation models from many labs, inside AWS.", "url": "https://aws.amazon.com/bedrock/", "in": ["market", "aws"] },
+            { "id": "sagemaker", "name": "Amazon SageMaker AI", "by": "AWS", "icon": "aws", "about": "Build, train, fine-tune and deploy your own models.", "url": "https://aws.amazon.com/sagemaker/", "in": ["market", "aws"] },
+            { "id": "foundry", "name": "Microsoft Foundry", "by": "Microsoft", "icon": "azure", "about": "Models, tools and agent services on Azure.", "url": "https://azure.microsoft.com/products/ai-foundry" },
+            { "id": "google-cloud-ai", "name": "Google Cloud AI", "by": "Google Cloud", "icon": "googlecloud", "about": "Gemini and partner models on Google Cloud's enterprise AI platform.", "url": "https://cloud.google.com/gemini-enterprise" },
+            { "id": "nvidia", "name": "NVIDIA", "by": "NVIDIA", "icon": "nvidia", "about": "The chips underneath, plus NIM services for running models anywhere.", "url": "https://www.nvidia.com/ai/" },
+            { "id": "huggingface", "name": "Hugging Face", "by": "Hugging Face", "icon": "huggingface", "about": "The hub for open models and datasets, with endpoints to run them.", "url": "https://huggingface.co", "in": ["market", "open"] }
+          ]
+        },
+        {
+          "id": "inference",
+          "name": "Inference & fine-tuning as a service",
+          "items": [
+            { "id": "fireworks", "name": "Fireworks AI", "by": "Fireworks AI", "icon": "fireworks", "about": "Fast inference and fine-tuning for open models.", "url": "https://fireworks.ai" },
+            { "id": "together", "name": "Together AI", "by": "Together AI", "icon": "together", "about": "Inference, fine-tuning and GPU clusters for open models.", "url": "https://www.together.ai" },
+            { "id": "baseten", "name": "Baseten", "by": "Baseten", "icon": "baseten", "about": "Production inference for your own and open models.", "url": "https://www.baseten.co" },
+            { "id": "modal", "name": "Modal", "by": "Modal", "icon": "modal", "about": "Serverless GPUs for inference, training and batch jobs.", "url": "https://modal.com" },
+            { "id": "replicate", "name": "Replicate", "by": "Cloudflare", "icon": "replicate", "about": "Run and fine-tune open models with one API call.", "url": "https://replicate.com" },
+            { "id": "groq", "name": "Groq", "by": "Groq", "icon": "groq", "about": "Very fast inference on its own chips.", "url": "https://groq.com" },
+            { "id": "cerebras", "name": "Cerebras", "by": "Cerebras", "icon": "cerebras", "about": "Very fast inference on wafer-scale chips.", "url": "https://www.cerebras.ai" },
+            { "id": "runpod", "name": "Runpod", "by": "Runpod", "mono": "R", "color": "#a78bfa", "about": "GPU pods and serverless endpoints for training and inference.", "url": "https://www.runpod.io" },
+            { "id": "deepinfra", "name": "DeepInfra", "by": "DeepInfra", "icon": "deepinfra", "about": "Low-cost inference for open models.", "url": "https://deepinfra.com" },
+            { "id": "coreweave", "name": "CoreWeave", "by": "CoreWeave", "icon": "coreweave", "about": "GPU cloud, with a service for fine-tuning.", "url": "https://www.coreweave.com" },
+            { "id": "vllm", "name": "vLLM", "by": "Open source", "icon": "vllm", "about": "The open source engine most teams use to serve open models themselves.", "url": "https://docs.vllm.ai", "in": ["open"] },
+            { "id": "ollama", "name": "Ollama", "by": "Ollama", "icon": "ollama", "about": "Run open models on your own machine.", "url": "https://ollama.com", "in": ["open"] },
+            { "id": "unsloth", "name": "Unsloth", "by": "Unsloth AI", "icon": "unsloth", "about": "Open source fine-tuning that runs on modest hardware.", "url": "https://unsloth.ai", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "hosting",
+          "name": "App hosting",
+          "items": [
+            { "id": "vercel", "name": "Vercel", "by": "Vercel", "icon": "vercel", "about": "Hosting for web applications and the agents behind them.", "url": "https://vercel.com" },
+            { "id": "cloudflare-workers", "name": "Cloudflare Workers", "by": "Cloudflare", "icon": "cloudflare", "about": "Code, agents and MCP servers run at the edge.", "url": "https://workers.cloudflare.com" },
+            { "id": "netlify", "name": "Netlify", "by": "Netlify", "icon": "netlify", "about": "Hosting for web applications.", "url": "https://www.netlify.com" },
+            { "id": "fly", "name": "Fly.io", "by": "Fly.io", "icon": "flydotio", "color": "#a78bfa", "about": "Run containers close to users, including sandboxes for agents.", "url": "https://fly.io" },
+            { "id": "render", "name": "Render", "by": "Render", "icon": "render", "about": "Managed services, databases and background jobs.", "url": "https://render.com" },
+            { "id": "railway", "name": "Railway", "by": "Railway", "icon": "railway", "about": "Deploy services and databases from a repository.", "url": "https://railway.com" },
+            { "id": "supabase", "name": "Supabase", "by": "Supabase", "icon": "supabase", "about": "Postgres, auth and storage as a backend.", "url": "https://supabase.com" },
+            { "id": "replit", "name": "Replit", "by": "Replit", "icon": "replit", "about": "Build and host applications by describing them.", "url": "https://replit.com" },
+            { "id": "lovable", "name": "Lovable", "by": "Lovable", "icon": "lovable", "about": "Build and host applications by chatting.", "url": "https://lovable.dev" },
+            { "id": "cloud-run", "name": "Google Cloud Run", "by": "Google Cloud", "icon": "googlecloud", "about": "Serverless containers on Google Cloud.", "url": "https://cloud.google.com/run" },
+            { "id": "container-apps", "name": "Azure Container Apps", "by": "Microsoft", "icon": "azure", "about": "Serverless containers on Azure.", "url": "https://azure.microsoft.com/products/container-apps" },
+            { "id": "lambda", "name": "AWS Lambda", "by": "AWS", "icon": "aws-lambda", "about": "Functions that run on demand.", "url": "https://aws.amazon.com/lambda/", "in": ["aws"] },
+            { "id": "amplify", "name": "AWS Amplify", "by": "AWS", "icon": "aws-amplify", "about": "Hosting for web and mobile applications on AWS.", "url": "https://aws.amazon.com/amplify/", "in": ["aws"] },
+            { "id": "eks", "name": "Amazon EKS", "by": "AWS", "icon": "aws-eks", "about": "Managed Kubernetes on AWS.", "url": "https://aws.amazon.com/eks/", "in": ["aws"] },
+            { "id": "kubernetes", "name": "Kubernetes", "by": "CNCF", "icon": "kubernetes", "color": "#6d9bf0", "about": "The open source platform that runs containers anywhere.", "url": "https://kubernetes.io", "in": ["open"] },
+            { "id": "docker", "name": "Docker", "by": "Docker", "icon": "docker", "about": "Containers: the unit everything else ships in.", "url": "https://www.docker.com", "in": ["open"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "name": "Agent platforms",
+      "tagline": "Where agents are built, run and managed.",
+      "about": "An agent is a model in a loop with tools, instructions and limits. These are the platforms that give it a runtime, memory and a place in the organisation: the clouds' agent services, the agent builders inside the business applications and integration platforms, and the frameworks developers use to write their own.",
+      "zones": [
+        {
+          "id": "cloud-agents",
+          "name": "Agent platforms",
+          "items": [
+            { "id": "agentcore", "name": "Amazon Bedrock AgentCore", "by": "AWS", "icon": "bedrock", "about": "Build, deploy and operate agents on AWS with any framework and any model.", "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html", "in": ["market", "aws"] },
+            { "id": "aws-quick", "name": "AWS Quick", "by": "AWS", "icon": "aws", "about": "The agent suite for everyday work, formerly Amazon Quick Suite: build agents and apps by asking.", "url": "https://aws.amazon.com/blogs/machine-learning/your-complete-guide-to-aws-quick-at-aws-reinvent-2026/", "in": ["market", "aws"] },
+            { "id": "claude-managed", "name": "Claude Managed Agents", "by": "Anthropic and AWS", "icon": "claude", "about": "Long-running Claude agents hosted for you, also inside Amazon Bedrock.", "url": "https://www.aboutamazon.com/news/aws/aws-re-invent-2026-ai-news-updates", "in": ["market", "aws"] },
+            { "id": "gemini-enterprise", "name": "Gemini Enterprise", "by": "Google Cloud", "icon": "gemini", "about": "Google's agent platform for the whole company.", "url": "https://cloud.google.com/gemini-enterprise" },
+            { "id": "m365-copilot", "name": "Microsoft 365 Copilot", "by": "Microsoft", "icon": "copilot", "about": "Agents inside Microsoft 365, and the tools to build your own.", "url": "https://www.microsoft.com/microsoft-365/copilot" },
+            { "id": "agentforce", "name": "Agentforce", "by": "Salesforce", "icon": "salesforce", "about": "Agents built on Salesforce data and actions.", "url": "https://www.salesforce.com/agentforce/" },
+            { "id": "now-agents", "name": "ServiceNow AI Agents", "by": "ServiceNow", "mono": "SN", "color": "#62d84e", "about": "Agents inside ServiceNow workflows.", "url": "https://www.servicenow.com/products/ai-agents.html" },
+            { "id": "cortex-agents", "name": "Snowflake Cortex Agents", "by": "Snowflake", "icon": "snowflake", "about": "Agents that plan and answer over data governed in Snowflake.", "url": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents" },
+            { "id": "agent-bricks", "name": "Agent Bricks", "by": "Databricks", "icon": "databricks", "about": "Agents built and evaluated on your Databricks data.", "url": "https://www.databricks.com/product/artificial-intelligence/agent-bricks" }
+          ]
+        },
+        {
+          "id": "integration-agents",
+          "name": "Integration-native agents",
+          "items": [
+            { "id": "agentstudio", "name": "Boomi Agentstudio", "by": "Boomi", "icon": "boomi", "about": "Design agents, register them and govern them with Agent Control Tower, on top of every Boomi integration.", "url": "https://boomi.com/platform/agentstudio/", "in": ["market", "aws"] },
+            { "id": "workato-agents", "name": "Workato Agent Studio", "by": "Workato", "mono": "W", "color": "#67eadd", "about": "Build agents, or start from prebuilt Genies, over Workato's connectors.", "url": "https://www.workato.com/agentic" },
+            { "id": "n8n-agents", "name": "n8n AI agents", "by": "n8n", "icon": "n8n", "about": "Agents as nodes inside n8n workflows.", "url": "https://n8n.io/ai-agents/", "in": ["market", "open"] },
+            { "id": "make-agents", "name": "Make AI Agents", "by": "Make (Celonis)", "icon": "make", "about": "Agents that use Make scenarios as their tools.", "url": "https://www.make.com/en/ai-agents" }
+          ]
+        },
+        {
+          "id": "frameworks",
+          "name": "Agent frameworks",
+          "items": [
+            { "id": "claude-agent-sdk", "name": "Claude Agent SDK", "by": "Anthropic", "icon": "claude", "about": "The loop behind Claude Code as a library for your own agents.", "url": "https://platform.claude.com/docs/en/agent-sdk/overview" },
+            { "id": "openai-agents-sdk", "name": "OpenAI Agents SDK", "by": "OpenAI", "icon": "openai", "about": "OpenAI's open source framework for agents and handoffs.", "url": "https://openai.github.io/openai-agents-python/", "in": ["market", "open"] },
+            { "id": "adk", "name": "Agent Development Kit", "by": "Google", "icon": "google", "about": "Google's open source framework for building agents.", "url": "https://google.github.io/adk-docs/", "in": ["market", "open"] },
+            { "id": "strands", "name": "Strands Agents", "by": "AWS (open source)", "icon": "aws", "about": "AWS's open source agent SDK.", "url": "https://strandsagents.com", "in": ["market", "aws", "open"] },
+            { "id": "langgraph", "name": "LangGraph", "by": "LangChain", "icon": "langgraph", "about": "Open source runtime for stateful agents.", "url": "https://www.langchain.com/langgraph", "in": ["market", "open"] },
+            { "id": "crewai", "name": "CrewAI", "by": "CrewAI", "icon": "crewai", "about": "Open source framework for teams of agents.", "url": "https://www.crewai.com", "in": ["market", "open"] },
+            { "id": "ms-agent-framework", "name": "Microsoft Agent Framework", "by": "Microsoft (open source)", "icon": "microsoft", "about": "The successor to AutoGen and Semantic Kernel.", "url": "https://github.com/microsoft/agent-framework", "in": ["market", "open"] },
+            { "id": "pydantic-ai", "name": "Pydantic AI", "by": "Pydantic", "icon": "pydanticai", "about": "Typed agents in Python.", "url": "https://ai.pydantic.dev", "in": ["open"] },
+            { "id": "mastra", "name": "Mastra", "by": "Mastra", "icon": "mastra", "about": "Agents and workflows in TypeScript.", "url": "https://mastra.ai", "in": ["open"] },
+            { "id": "dify", "name": "Dify", "by": "LangGenius", "icon": "dify", "about": "Open source platform for building agents and workflows visually.", "url": "https://dify.ai", "in": ["open"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "name": "Frontier labs & harnesses",
+      "tagline": "The models, and the harnesses people and agents work in.",
+      "about": "The top of the stack and the part that changes fastest. The labs make the models. The harness is what turns a model into something that works: the loop, the tools, the files and the permissions. Each lab ships its own, and open harnesses run any model you point them at.",
+      "zones": [
+        {
+          "id": "labs",
+          "name": "Labs & their models",
+          "items": [
+            { "id": "anthropic", "name": "Anthropic", "by": "Anthropic", "icon": "anthropic", "color": "#e8ddcf", "about": "The lab behind Claude.", "url": "https://www.anthropic.com", "in": ["market", "aws"] },
+            { "id": "claude", "name": "Claude", "by": "Anthropic", "icon": "claude", "about": "Anthropic's models: the Fable, Opus, Sonnet and Haiku families.", "url": "https://claude.com", "in": ["market", "aws"] },
+            { "id": "openai", "name": "OpenAI", "by": "OpenAI", "icon": "openai", "about": "The lab behind ChatGPT and the GPT models.", "url": "https://openai.com" },
+            { "id": "google", "name": "Google DeepMind", "by": "Google", "icon": "deepmind", "about": "Google's AI lab.", "url": "https://deepmind.google" },
+            { "id": "gemini", "name": "Gemini", "by": "Google", "icon": "gemini", "about": "Google's models, across its apps and cloud.", "url": "https://gemini.google.com" },
+            { "id": "grok", "name": "Grok", "by": "xAI", "icon": "grok", "about": "xAI's models and assistant.", "url": "https://grok.com" },
+            { "id": "meta", "name": "Meta", "by": "Meta", "icon": "meta", "about": "Meta's lab: its own assistant models, and the open-weight Llama line.", "url": "https://ai.meta.com", "in": ["market", "open"] },
+            { "id": "mistral", "name": "Mistral", "by": "Mistral AI", "icon": "mistral", "about": "The European lab, with open-weight and commercial models.", "url": "https://mistral.ai", "in": ["market", "open"] },
+            { "id": "amazon-ergo", "name": "Amazon Ergo", "by": "Amazon", "icon": "aws", "about": "Amazon's open-weights model for software engineering and agents.", "url": "https://www.aboutamazon.com/news/aws/aws-re-invent-2026-ai-news-updates", "in": ["aws", "open"] },
+            { "id": "nova", "name": "Amazon Nova", "by": "Amazon", "icon": "nova", "about": "Amazon's own model family on Bedrock.", "url": "https://aws.amazon.com/nova/", "in": ["aws"] },
+            { "id": "cohere", "name": "Cohere", "by": "Cohere", "icon": "cohere", "about": "Models and an agent platform built for enterprises.", "url": "https://cohere.com" },
+            { "id": "deepseek", "name": "DeepSeek", "by": "DeepSeek", "icon": "deepseek", "about": "Open-weight models with strong reasoning.", "url": "https://www.deepseek.com", "in": ["market", "open"] },
+            { "id": "qwen", "name": "Qwen", "by": "Alibaba", "icon": "qwen", "about": "Alibaba's open-weight model family.", "url": "https://qwen.ai", "in": ["market", "open"] },
+            { "id": "gemma", "name": "Gemma", "by": "Google", "icon": "gemma", "about": "Google's open-weight models.", "url": "https://ai.google.dev/gemma", "in": ["open"] }
+          ]
+        },
+        {
+          "id": "harness",
+          "name": "Their harnesses",
+          "items": [
+            { "id": "claude-code", "name": "Claude Code", "by": "Anthropic", "icon": "claudecode", "about": "Anthropic's coding agent: terminal, IDE, desktop and web.", "url": "https://claude.com/product/claude-code", "in": ["market", "aws"] },
+            { "id": "claude-cowork", "name": "Claude Cowork", "by": "Anthropic", "icon": "claude", "about": "The same agent loop for knowledge work: files, documents and connected applications.", "url": "https://claude.com/product/cowork" },
+            { "id": "chatgpt", "name": "ChatGPT Work", "by": "OpenAI", "icon": "openai", "about": "ChatGPT as a work agent across a company's applications.", "url": "https://chatgpt.com" },
+            { "id": "codex", "name": "Codex", "by": "OpenAI", "icon": "codex", "about": "OpenAI's coding agent: CLI, IDE and cloud.", "url": "https://openai.com/codex/" },
+            { "id": "dots", "name": "OpenAI Dots", "by": "OpenAI", "icon": "openai", "about": "Always-on agent coworkers, each with its own cloud computer.", "url": "https://openai.com" },
+            { "id": "gemini-cli", "name": "Gemini CLI", "by": "Google", "icon": "geminicli", "about": "Google's terminal agent.", "url": "https://github.com/google-gemini/gemini-cli" },
+            { "id": "antigravity", "name": "Antigravity", "by": "Google", "icon": "antigravity", "about": "Google's agent-first development platform.", "url": "https://antigravity.google" },
+            { "id": "grok-build", "name": "Grok Build", "by": "xAI", "icon": "grok", "about": "xAI's coding harness: a desktop app and a terminal agent.", "url": "https://grok.com" },
+            { "id": "grok-bot", "name": "Grok Bot", "by": "xAI", "icon": "grokbot", "about": "AI teammates that work in Slack and Teams.", "url": "https://docs.grok.com/grok-bot/teams-and-enterprises" },
+            { "id": "mistral-vibe", "name": "Mistral Vibe", "by": "Mistral AI", "icon": "mistral", "about": "Mistral's assistant and coding agent.", "url": "https://mistral.ai" },
+            { "id": "kiro", "name": "Kiro", "by": "AWS", "icon": "kiro", "about": "AWS's agentic IDE and CLI, built around specs.", "url": "https://kiro.dev", "in": ["market", "aws"] }
+          ]
+        },
+        {
+          "id": "open-harness",
+          "name": "Open harnesses",
+          "items": [
+            { "id": "opencode", "name": "OpenCode", "by": "Anomaly", "icon": "opencode", "about": "Open source terminal coding agent for any model.", "url": "https://github.com/anomalyco/opencode", "in": ["market", "open"] },
+            { "id": "goose", "name": "Goose", "by": "Agentic AI Foundation", "icon": "goose", "about": "Open source agent runtime, started at Block.", "url": "https://github.com/block/goose", "in": ["market", "open"] },
+            { "id": "cline", "name": "Cline", "by": "Cline", "icon": "cline", "about": "Open source coding agent for the IDE and the terminal.", "url": "https://cline.bot", "in": ["market", "open"] },
+            { "id": "openhands", "name": "OpenHands", "by": "All Hands AI", "icon": "openhands", "about": "Open source autonomous coding agent.", "url": "https://www.openhands.dev", "in": ["market", "open"] },
+            { "id": "pi", "name": "pi", "by": "Earendil", "icon": "pi", "about": "A minimal open source terminal coding agent.", "url": "https://github.com/earendil-works/pi", "in": ["market", "open"] },
+            { "id": "openclaw", "name": "OpenClaw", "by": "OpenClaw Foundation", "icon": "openclaw", "about": "Open source personal agent that runs on your own machine.", "url": "https://github.com/openclaw/openclaw", "in": ["market", "open"] },
+            { "id": "hermes", "name": "Hermes Agent", "by": "Nous Research", "icon": "hermesagent", "about": "Open source personal agent that improves its own skills.", "url": "https://github.com/NousResearch/hermes-agent", "in": ["market", "open"] }
+          ]
+        }
+      ]
+    }
+  ],
+  "trace": [
+    { "layer": "frontier", "items": ["claude-cowork", "claude-code", "opencode"], "title": "Someone asks a question", "say": "In the harness they already work in, a sales lead asks: which customers are at risk this quarter?" },
+    { "layer": "agents", "items": ["agentstudio", "agentcore", "langgraph"], "title": "An agent takes the job", "say": "An agent built for account health picks it up, with its own instructions, tools and limits." },
+    { "layer": "trust", "zone": "aigw", "items": ["cloudflare-aigw", "bedrock-gateway", "litellm"], "title": "The AI gateway checks the call", "say": "Before any model sees it, the gateway knows who is asking, applies policy and budget, picks a model and logs the call." },
+    { "layer": "compute", "zone": "platforms", "items": ["bedrock", "huggingface"], "title": "A model does the thinking", "say": "The model reads the question, sees it needs facts it does not have, and asks for a tool." },
+    { "layer": "trust", "zone": "mcpgw", "items": ["boomi-connect", "agentcore-gateway", "docker-mcp"], "title": "The MCP gateway opens only the right tools", "say": "The agent reaches just the tools this person is allowed to use. Everything else stays closed." },
+    { "layer": "semantic", "zone": "meaning", "items": ["snowflake-semantic", "aws-context", "cube"], "title": "The semantic layer says what 'at risk' means", "say": "One governed definition of the metric, so the agent does not invent its own SQL or its own meaning." },
+    { "layer": "movement", "zone": "integration", "items": ["boomi", "n8n"], "title": "Integration fetches what is live", "say": "Open support cases and renewal dates come straight from the systems that own them, through connectors already in place." },
+    { "layer": "data", "zone": "lake", "items": ["snowflake", "postgres"], "title": "The data answers", "say": "The warehouse returns the rows. The systems of record stay the source of truth." },
+    { "layer": "trust", "zone": "guard", "items": ["greenlight", "okta", "opa"], "title": "Checked on the way back", "say": "Sensitive fields are masked, the answer is checked against the rules, and the whole path is on record." },
+    { "layer": "frontier", "items": ["claude-cowork", "claude-code", "opencode"], "title": "The answer, with its receipts", "say": "The sales lead gets the at-risk list in plain words, and can see where every number came from." }
+  ]
+}

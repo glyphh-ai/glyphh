@@ -4,11 +4,22 @@ Thank you for helping. This repository takes changes **only by pull request**.
 
 ## What is here
 
-Ada, and the clients of a rrotor you host yourself. Glyphh runs no hosted service: the SDKs (`Ada`, `Runtime`), the
-`glyphh` command and the `glyphh` plugin talk only to a [rrotor](https://github.com/glyphh-ai/rrotor) at the address
-you give them, never a default one, and need no account or licence from Glyphh. Ada's contract
-(`contract/contract.json`) and the rrotor's (`contract/runtime.json`) are what both SDKs are tested against. Other
-plugins and skills live in [glyphh-ai/plugins](https://github.com/glyphh-ai/plugins).
+Two things:
+
+- **The Glyphh plugin for Claude Code** (`plugins/glyphh`, and the marketplace in `.claude-plugin/`): Glyphh's
+  architecture product. A person tells Claude what they want to build and gets an architecture back, kept as a
+  project on the Glyphh platform. The plugin holds the Glyphh connector (`https://api.glyphh.ai/mcp`), the skill
+  that works it, and the reference architecture it designs from.
+- **The Ada kernel and its benchmarks** (`kernel/`, `benchmarks/`, `demos/`), kept here because
+  [rrotor](https://github.com/glyphh-ai/rrotor) builds on the kernel: it installs `kernel/` from this repository
+  at a pinned commit. A change to `kernel/` reaches rrotor only when rrotor moves its pin.
+
+`server/` and `platform/` are a snapshot of the Ada Cloud server and web app as they were brought here. They are
+not where the Glyphh server and platform are developed (those have their own repositories, `glyphh-ai/server` and
+`glyphh-ai/platform`), and changes to them are not taken here.
+
+The rrotor plugin, the SDKs (`glyphh` on PyPI, `@glyphh-ai/glyphh` on npm) and their contract moved to
+[glyphh-ai/rrotor](https://github.com/glyphh-ai/rrotor): changes to those go there.
 
 ## How a change gets in
 
@@ -20,17 +31,28 @@ plugins and skills live in [glyphh-ai/plugins](https://github.com/glyphh-ai/plug
 `main` is protected: nobody, maintainers included, pushes to it directly, force-pushes or deletes it. Every change,
 ours too, goes through a pull request.
 
+## The plugin
+
+- A change to `plugins/glyphh` raises its version in `.claude-plugin/plugin.json` and in the marketplace, with an
+  entry in `plugins/glyphh/CHANGELOG.md`.
+- The glyphh skill names only tools the connector has. Their list is in `plugins/glyphh/tests/check.mjs`, taken from
+  the server's code; a tool is added to the skill and to that list together, once the server has it.
+- `plugins/glyphh/skills/enterprise-ai-architecture` is a copy of the skill in
+  [glyphh-ai/enterprise-ai-architecture](https://github.com/glyphh-ai/enterprise-ai-architecture). Change it there
+  and copy it here whole; do not edit the copy.
+- Run `claude plugin validate --strict plugins/glyphh` and `sh plugins/glyphh/tests/check.sh`. CI runs both
+  (`.github/workflows/plugins.yml`).
+
 ## Releases
 
-Only Glyphh maintainers release. Releases are cut from `main` after the pull requests in them have merged; release tags
-are restricted to maintainers. A pull request never publishes a package, and contributors never need registry
-credentials.
+Only Glyphh maintainers release. This repository is the plugin's marketplace, so a merge to `main` is the plugin's
+release. Nothing here publishes a package: the SDKs are published from glyphh-ai/rrotor.
 
 ## Licence
 
-By opening a pull request you agree that your contribution is licensed under the licence of the part you change (see
-[LICENSE](LICENSE)): the MIT License for sdk/, contract/ and benchmarks/; the Glyphh terms for plugins/. No
-separate agreement is needed: the pull request is your submission.
+By opening a pull request you agree that your contribution is licensed under the licence of the part you change:
+the Apache License 2.0 ([LICENSE](LICENSE); `kernel/`, `benchmarks/` and `plugins/glyphh` carry the same licence in
+their own `LICENSE` files). No separate agreement is needed: the pull request is your submission.
 
 ## Bugs, questions and security
 
