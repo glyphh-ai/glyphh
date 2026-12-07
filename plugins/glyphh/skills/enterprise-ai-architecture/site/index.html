@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Enterprise AI Architecture · Bridging Business &amp; Technology</title>
+  <meta name="description" content="The modern enterprise AI stack as a 3D world you can ride: data, integration and ETL, the semantic layer, the trust layer, models and hosting, agent platforms, and the frontier labs. Free, open source, and downloadable as a Claude skill.">
+  <meta property="og:title" content="The Enterprise AI Architecture">
+  <meta property="og:description" content="Every layer of the modern enterprise AI stack, from the systems of record to the frontier labs, as a 3D world you can ride.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://glyphh-ai.github.io/enterprise-ai-architecture/">
+  <meta property="og:image" content="https://glyphh-ai.github.io/enterprise-ai-architecture/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#06060b">
+  <link rel="canonical" href="https://glyphh-ai.github.io/enterprise-ai-architecture/">
+  <link rel="icon" type="image/png" href="assets/glyphh-mascot-square-black.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="app.css?v=1">
+</head>
+<body data-mode="overview">
+  <canvas id="world" aria-hidden="true"></canvas>
+
+  <header class="bar" id="bar">
+    <a class="brand" href="https://glyphh.ai" aria-label="Glyphh Labs"><img src="assets/glyphh-logo-black.png" alt="Glyphh" width="115" height="38"></a>
+    <nav class="bar-links" aria-label="Links">
+      <a class="btn ghost small ext yt" href="https://www.youtube.com/@crtimmerman">YouTube</a>
+      <a class="btn primary small" href="https://github.com/glyphh-ai/enterprise-ai-architecture">Get the skill</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="head" id="head">
+      <span class="pill hot"><span class="dot" aria-hidden="true"></span>Chris Timmerman · @crtimmerman</span>
+      <h1 class="display"><span class="line">The Enterprise</span> <span class="line">AI</span> <span class="line bridge glow">Architecture.</span></h1>
+      <p class="lede">Every layer of the modern enterprise AI stack, from the systems of record up to the frontier labs. Turn it, ride it, and trace one request all the way down and back.</p>
+    </section>
+
+    <section class="dock" id="dock" aria-label="Controls">
+      <div class="views" id="views" role="group" aria-label="Which stack to show"></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="trace-go">Trace a request</button>
+        <button type="button" class="btn ghost" id="whole" hidden>Whole stack</button>
+      </div>
+      <ol class="layers" id="layers" aria-label="Layers, top to bottom"></ol>
+      <div class="byline">
+        <span class="n27" aria-hidden="true">27</span>
+        <span class="rule" aria-hidden="true"></span>
+        <p>Years in<span>Enterprise Architecture &amp; Enterprise AI</span></p>
+      </div>
+    </section>
+
+    <aside class="card" id="card" aria-live="polite" hidden></aside>
+    <p class="hint" id="hint">Drag to turn · tap a layer to ride in</p>
+  </main>
+
+  <p class="fine">Product names and logos belong to their owners; showing them is not an endorsement. <a href="https://github.com/glyphh-ai/enterprise-ai-architecture">Apache-2.0 on GitHub</a></p>
+
+  <noscript><p class="noscript">This page draws the architecture in 3D and needs JavaScript. The whole architecture is written out in the <a href="https://github.com/glyphh-ai/enterprise-ai-architecture#readme">README on GitHub</a>.</p></noscript>
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>

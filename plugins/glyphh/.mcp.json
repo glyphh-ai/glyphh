@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "glyphh": {
+      "type": "http",
+      "url": "https://api.glyphh.ai/mcp"
+    }
+  }
+}
