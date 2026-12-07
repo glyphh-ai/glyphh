@@ -51,10 +51,8 @@ release. Nothing here publishes a package: the SDKs are published from glyphh-ai
 ## Licence
 
 By opening a pull request you agree that your contribution is licensed under the licence of the part you change:
-the Apache License 2.0 ([LICENSE](LICENSE); `kernel/` and `benchmarks/` carry the same licence in their own
-`LICENSE` files), except `plugins/glyphh`, which is under the Glyphh terms in
-[plugins/glyphh/LICENSE](plugins/glyphh/LICENSE) (its `skills/enterprise-ai-architecture` is a copy of an Apache-2.0
-work and stays so). No separate agreement is needed: the pull request is your submission.
+the Apache License 2.0 ([LICENSE](LICENSE); `kernel/`, `benchmarks/` and `plugins/glyphh` carry the same licence in
+their own `LICENSE` files). No separate agreement is needed: the pull request is your submission.
 
 ## Bugs, questions and security
 

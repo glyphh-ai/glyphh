@@ -66,6 +66,4 @@ gains or loses a tool the skill speaks of, change both.
 
 ## Licence
 
-The plugin is under the Glyphh terms in [LICENSE](LICENSE). `skills/enterprise-ai-architecture` is a copy of an
-Apache-2.0 work and stays Apache-2.0 (the repository's [LICENSE](../../LICENSE)); it bundles three.js (MIT) in
-`site/vendor`.
+Apache-2.0: see [LICENSE](LICENSE). `skills/enterprise-ai-architecture` bundles three.js (MIT) in `site/vendor`.
