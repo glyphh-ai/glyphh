@@ -2,6 +2,37 @@
 
 Both packages carry one version; a tag `sdk-v<version>` publishes both.
 
+## 7.0.0 — 2026-12-06
+
+A rrotor you host yourself is the only thing the SDKs talk to, and its address is never assumed. Breaking.
+
+Glyphh runs no hosted service: Ada Cloud, Glyphh accounts, plans, billing, hosted rrotors and licences are gone.
+rrotor (github.com/glyphh-ai/rrotor, `ghcr.io/glyphh-ai/rrotor`) is open source, needs no licence and calls nobody; it
+serves the Ada API `Ada` speaks, on the models it keeps, and its own runtime API (`Runtime`).
+
+- **No default address (breaking), in Python and TypeScript.** `DEFAULT_URL` and `DEFAULT_RUNTIME_URL` are removed
+  and nothing stands in for them. `Ada` takes its address from `url`, else `RROTOR_URL`, else `GLYPHH_ADA_URL`, else
+  `GLYPHH_RUNTIME_URL` (in Python, else the one `glyphh login --url` kept); `Runtime` from `url`, else `RROTOR_URL`.
+  With none, the client is not made: `ConfigError` (`E_CONFIG`, an `AdaError`), new and exported, whose message says
+  how to give one. A blank value counts as none. `Ada`'s missing key is a `ConfigError` too.
+- `Ada` reads `RROTOR_URL` (new), so one variable points both clients at the same rrotor.
+- **`glyphh login --url <address>`** (Python) checks the key against that rrotor (`GET /v1/usage`) and keeps both in
+  `~/.glyphh/credentials.json` (`{api_key, url}`, 0600); `login` and `whoami` print `url`. The environment wins over
+  what is kept. With no address given, set or kept, every command exits 1 with `E_CONFIG`. A credentials file from
+  before 7.0.0 holds no address: log in again with `--url`, or set `RROTOR_URL`.
+- `credentials.save_key(key, path=None, url=None)` and `credentials.read_url()`; `client.URL_ENV` names the
+  environment variables read (Python).
+- A key is `glyphh_ak_` and then a credential the rrotor takes (a runtime key, or a local rrotor's local token).
+  `Runtime` still reads `RROTOR_TOKEN`, else `~/.glyphh/rrotor/token`: a credential your own installer wrote, never
+  an address.
+- No method, type or wire format changed. What only Glyphh's services answered is kept so code that uses it still
+  imports, and its docs now say what a rrotor answers: `Usage`, `LimitError` and `RateError` (no plans: `plan` is
+  `rrotor`, every `max` null), `Model.upgrade` (a rrotor runs one Ada version), `Runtime.licence` (a rrotor needs
+  none), and a rrotor's visibility (TypeScript marks `visibility()` and `setVisibility()` deprecated, as
+  `setLicence()` already was): they belonged to services Glyphh no longer runs.
+- Everything that named Ada Cloud, a Glyphh account, plan, billing, the platform, the connector, a Glyphh-hosted
+  rrotor or a licence from Glyphh is gone from the docs, the error messages and both READMEs.
+
 ## 6.3.0 — 2026-12-04
 
 A rrotor public or private, in Python and TypeScript.

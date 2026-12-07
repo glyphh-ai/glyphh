@@ -15,11 +15,11 @@ anything.
 
 ## What you need
 
-- The Glyphh connector's `ada_*` tools. If they are not there, use `scripts/run.py` instead (it asks Ada through
-  the Glyphh SDK with the person's own key, at the person's own Ada: `pip install glyphh pypdf`, then
-  `glyphh login --url <where their Ada answers>`), and tell the person that is what you did. No address is built
-  in: when a script stops and says `GLYPHH_ADA_URL` is not set, ask the person where their Ada runs (for example
-  their rrotor); never guess an address.
+- The `ada_*` tools of the person's own rrotor (its MCP server, added to Claude). If they are not there, use
+  `scripts/run.py` instead (it asks Ada through the Glyphh SDK with the person's own key, at the person's own Ada:
+  `pip install glyphh pypdf`, then `glyphh login --url <where their Ada answers>`), and tell the person that is
+  what you did. No address is built in: when a script stops and says no address is set, ask the person where their
+  Ada runs (their rrotor's address); never guess an address.
 - Python 3.11 or later with `pypdf` (`pip install pypdf`) to read PDF files.
 - The scripts are in this skill's folder: `${CLAUDE_PLUGIN_ROOT}/skills/screen-application/scripts`.
 
@@ -34,7 +34,7 @@ glyphh login --url <where your Ada answers>   # once; or set GLYPHH_ADA_URL and 
 python scripts/seed.py
 ```
 
-It makes the six models in the person's own account, loads the examples that ship with the plugin (1,980
+It makes the six models on the person's own Ada, loads the examples that ship with the plugin (1,980
 generated, fictional applications) into `screener-fit`, `screener-made` and `screener-others`, and runs Ada's
 learning. It takes a few minutes and can be run again safely. `screener-files`, `screener-timing` and
 `screener-greenhouse` start empty and learn from the person alone. Tell the person what it did.
@@ -55,8 +55,8 @@ python scripts/screen.py read --work <dir> --email email.txt --file resume.pdf -
 If it prints `refused`, stop: tell the person why (for example, the sender's domain did not vouch for the
 message). Otherwise it prints `asks`.
 
-**2. Ask Ada which applications it holds are nearest.** For each of `asks`, call `ada_facts` with `name`
-(`screener-others`), `data` and `top` exactly as given. Write the answers to a file as
+**2. Ask Ada which applications it holds are nearest.** For each of `asks`, call `ada_query` with
+`what: "facts"` and its `model` (`screener-others`), `data` and `top` exactly as given. Write the answers to a file as
 `{"<part>": <the tool's answer>, ...}`.
 
 **3. Compare and check.**
@@ -67,7 +67,7 @@ python scripts/screen.py compare --work <dir> --facts facts.json
 
 It prints `found` (what each check found, in sentences) and `cases`.
 
-**4. Ask Ada to decide.** For each of `cases`, call `ada_decide` with `name` (its `model`) and `data` exactly as
+**4. Ask Ada to decide.** For each of `cases`, call `ada_decide` with its `model` and `data` exactly as
 given. Write the answers to a file as `{"<signal>": <the tool's answer>, ...}`.
 
 **5. The verdict.**
@@ -79,19 +79,17 @@ python scripts/screen.py verdict --work <dir> --answers answers.json
 It prints the verdict: `person` (`real person`, `suspect` or `unsure`, and each signal with what it says and what
 it found), `fit`, `made`, and `keep`.
 
-**6. Show the card, and ask the person when asked to.** If the connector has the tool `screener_verdict`, call it
-with the verdict from step 5 (without `keep`): it shows the verdict as a card, and for a signal Ada was unsure of
-the person can answer on the card, which records the answer itself and tells you. Without the card, or when the
-person answers in the chat: for each signal in `person.ask`, tell the person what that signal found and ask: is
-this fine, or suspect? Record each answer with `ada_record`: the signal's `teach.args` (`name` and `data`) and
-`outcome` `fine` or `suspect`. Never record the same answer twice. Then run step 5 again with
+**6. Ask the person when asked to.** For each signal in `person.ask`, tell the person what that signal found and
+ask: is this fine, or suspect? Record each answer with `ada_record`: the `model` of the signal's `teach.args`, and
+`cases` with one case, `{data, outcome}`: that `data`, and `outcome` `fine` or `suspect`. Never record the same
+answer twice. Then run step 5 again with
 `--told <signal>=<answer>` for each answer given.
 For the `others` signal there is no case to record: only pass `--told others=<answer>`.
 If `fit.ask` is true, ask the person how well the applicant fits (strong, borderline or poor) and record it in
 `screener-fit` the same way. Never record your own guess: only what the person said.
 
-**7. Keep.** Call `ada_record` with `keep`'s `name` (its `model`), `data` and `outcome`, so the next application
-is compared with this one. If the person told you the application repeats another, record `repeat` instead of
+**7. Keep.** Call `ada_record` with `keep`'s `model`, and `cases` with one case, its `data` and `outcome`, so the
+next application is compared with this one. If the person told you the application repeats another, record `repeat` instead of
 `alone`. Skip this step if the person asked you not to keep the application.
 
 **8. Tell the person**, in this order and in plain words:

@@ -1,19 +1,19 @@
-"""A local rrotor: the runtime you install (a Docker image, bound to 127.0.0.1:7777) and drive from Claude or from
-code. It hosts your programs (a glyphh.json manifest and program.py, run in a sandbox, with a local secrets vault,
-local cron schedules, a SQLite database and approvals) and your CLIs (a CLI is a kind of program, `"kind": "cli"`,
-run one command at a time in the same sandbox). Nothing here is Ada Cloud: programs are not Ada models, and the
-Glyphh server only grants the runtime its licence.
+"""A rrotor: the open source runtime you host yourself (github.com/glyphh-ai/rrotor, a Docker image) and drive from
+Claude or from code. It hosts your programs (a glyphh.json manifest and program.py, run in a sandbox, with a secrets
+vault, cron schedules, a SQLite database and approvals) and your CLIs (a CLI is a kind of program, `"kind": "cli"`,
+run one command at a time in the same sandbox), and keeps your Ada models (`Runtime.ada`). It needs no licence and
+calls nobody.
 
-    rt = Runtime()                                   # http://127.0.0.1:7777, the local token the installer kept
+    rt = Runtime()                                   # RROTOR_URL, and RROTOR_TOKEN or the local token kept
     rt.deploy("./daily_sales")                       # the folder's HEAD commit, as a git bundle
     run = rt.call("daily_sales", "start", {"day": "2026-10-30"})
     if run.needs_approval:                           # ask the person; only then
         run = rt.approve(run.run_id)                 # program_continue {"approved": true}
     print(run.status, run.data)
 
-The address is RROTOR_URL, else http://127.0.0.1:7777; the token is RROTOR_TOKEN, else ~/.glyphh/rrotor/token
-(the plugin's installer writes it, 0600). A self-hosted rrotor takes `url="https://rrotor.example.com"` and a
-runtime key as the token."""
+The address has no default: `url="https://rrotor.example.com"`, else RROTOR_URL; with neither, `ConfigError`. The
+token is `token`, else RROTOR_TOKEN, else ~/.glyphh/rrotor/token (a local rrotor's installer writes it, 0600); a
+rrotor on a server takes a runtime key as the token."""
 
 from __future__ import annotations
 
@@ -32,14 +32,12 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 from . import client as _client
 from .client import CLUSTER_SEQ, FINAL, MIN_SEQ, POLL, RETRY_DEADLINE, WAITING, Ada, Transport, _parsed, _retryable, _urllib
-from .errors import AdaError, ProgramMissingError, RrotorError, runtime_error
+from .errors import AdaError, ConfigError, ProgramMissingError, RrotorError, runtime_error
 
-#: Where a local rrotor answers: the host's loopback only, the port the installer publishes.
-DEFAULT_RUNTIME_URL = "http://127.0.0.1:7777"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 #: How long, in seconds, `Runtime.wait` waits for a run to end before it raises (the run goes on).
 RUN_TIMEOUT = 1200.0
-#: Who may connect to a rrotor: its org's members only (the default), or anyone with a Glyphh account as a caller.
+#: The values `GET /v1/visibility` answers. Glyphh keeps no accounts now: see `Runtime.visibility`.
 VISIBILITIES = ("private", "public")
 
 
@@ -360,10 +358,10 @@ class Cli:
 
 @dataclass(frozen=True)
 class Licence:
-    """The licence the runtime holds (`GET /v1/licence`), never the key. rrotor is complete without one: a licence
-    adds only signing in through Glyphh, Glyphh-managed connections (`{"app": ...}`) and the catalogue review on
-    Glyphh. `state`: none, valid, expired or bad; `licensed` whether it counts now (until 14 days past `expires_at`,
-    `in_grace` then); `refused` the sources rrotor found no good key in, with none held.
+    """What `GET /v1/licence` answers, never a key. Glyphh issues no licences: a rrotor is complete without one and
+    limits nothing, so expect `state` none and `licensed` False. The fields are read as the rrotor sends them (`state`:
+    none, valid, expired or bad; `refused`: the sources it found no key in), so code written for an earlier rrotor
+    still runs.
 
     `community`, `days_left`, `max_nodes`, `cluster_sync_enabled` and `ha` are a rrotor before 0.11.0's (its limits);
     rrotor 0.11.0 and later limit nothing and do not send them."""
@@ -416,9 +414,9 @@ class Connection:
     """One of a program's connections (glyphh.json's `connections`, rrotor 1.1.0): an outside tool server its
     functions call with `ctx.connection(name)`, the call made by rrotor, never from the sandbox. `kind` mcp: the org's
     own MCP server (`mcp`, its URL; `secret`, the program's secret `CONNECTION_<NAME>` sent as the whole
-    Authorization header, optional; `credential`, whether it is set). `kind` app: a Glyphh-managed one (`app`, a
-    Pipedream app slug; `licensed`, whether a licence is held: it needs one). `tools` is the scope: nothing outside it
-    is called. Never a secret's value."""
+    Authorization header, optional; `credential`, whether it is set). `kind` app (`app`, `licensed`) was a connection
+    Glyphh managed, a service that is gone: one is never ready. `tools` is the scope: nothing outside it is called.
+    Never a secret's value."""
 
     program: str
     name: str
@@ -535,8 +533,8 @@ def bundle_of(folder: Union[str, "os.PathLike[str]"], commit: Optional[str] = No
 
 
 class Runtime:
-    """A rrotor: your local one by default (http://127.0.0.1:7777 and its local token), or a self-hosted one by its
-    URL and a runtime key. Reads are sent again while it is unreachable for a moment; a write never is, but a
+    """A rrotor you host, by its address and a token (a runtime key, or a local rrotor's local token). The address
+    has no default: `url`, else RROTOR_URL, else `ConfigError`. Reads are sent again while it is unreachable for a moment; a write never is, but a
     cluster's E_NO_HEAD and a 429 are waited out (the write was not made). A cluster's `Rrotor-Cluster-Seq` is sent
     back as `Rrotor-Min-Seq`, so a read sees this client's writes on any node."""
 
@@ -549,13 +547,19 @@ class Runtime:
         retry_deadline: float = RETRY_DEADLINE,
         read_your_writes: bool = True,
     ) -> None:
-        self.url = (url or os.environ.get("RROTOR_URL") or DEFAULT_RUNTIME_URL).rstrip("/")
+        found = (url or os.environ.get("RROTOR_URL") or "").strip()
+        if not found:  # never a default: the rrotor is the person's own, wherever they host it
+            raise ConfigError(
+                "E_CONFIG",
+                "A rrotor's address is needed, and there is no default: give Runtime(url=...), or set RROTOR_URL.",
+            )
+        self.url = found.rstrip("/")
         self.token = token or os.environ.get("RROTOR_TOKEN") or read_token() or ""
         if not self.token:
             raise RrotorError(
                 "E_CONFIG",
-                "A token is needed: install a local rrotor with the glyphh plugin's rrotor skill (it keeps the local "
-                "token in ~/.glyphh/rrotor/token), or set RROTOR_TOKEN (a self-hosted rrotor's runtime key).",
+                "A token is needed: give Runtime(token=...), or set RROTOR_TOKEN (a runtime key of your rrotor). A "
+                "local rrotor's installer keeps its local token in ~/.glyphh/rrotor/token, which is read too.",
             )
         self._send = transport or _urllib
         self.retry_deadline, self.read_your_writes = retry_deadline, read_your_writes
@@ -564,9 +568,9 @@ class Runtime:
 
     @property
     def ada(self) -> Ada:
-        """The Ada models this rrotor hosts, through the same client as the Glyphh-hosted ones (`glyphh.Ada()`):
-        `models()`, `decide(model, data)`, and `model(name)`'s `query`, `record` and `grade` are the same calls either
-        way, sent to this rrotor with its token."""
+        """The Ada models this rrotor keeps, through the `Ada` client (`glyphh.Ada(url, key)` is the same client
+        made by hand): `models()`, `decide(model, data)`, and `model(name)`'s `query`, `record` and `grade`, sent to
+        this rrotor with its token."""
         if self._ada is None:
             self._ada = Ada(
                 self.url,
@@ -628,8 +632,8 @@ class Runtime:
         except OSError as e:
             raise RrotorError(
                 "E_UNREACHABLE",
-                f"rrotor is not answering at {self.url}: {e}. Is it running? (`docker ps --filter name=glyphh-rrotor`; "
-                "the glyphh plugin's rrotor skill installs and starts it.)",
+                f"rrotor is not answering at {self.url}: {e}. Is it running, and is that its address? (A local "
+                "one: `docker ps --filter name=glyphh-rrotor`.)",
             ) from e
         got = {str(k).lower(): str(v) for k, v in (answer[2] if len(answer) > 2 else {}).items()}  # type: ignore[misc]
         try:
@@ -643,34 +647,33 @@ class Runtime:
     # the runtime
 
     def health(self) -> Dict[str, Any]:
-        """Its version, mode, the sandbox's layers, the licence, the cluster, runs waiting for approval and how many
-        programs it holds."""
+        """Its version, mode, the sandbox's layers, the cluster, runs waiting for approval and how many programs it
+        holds."""
         return dict(self._call("GET", "/v1/health"))
 
     def licence(self) -> Licence:
-        """The licence held, never the key (`state` none, valid, expired or bad; `licensed`). rrotor works whole
-        without one; a licence adds only signing in through Glyphh, Glyphh-managed connections and the catalogue
-        review on Glyphh."""
+        """What `GET /v1/licence` answers. Glyphh issues no licences and a rrotor needs none: it works whole, and
+        this reads `state` none. Kept so code that calls it still runs."""
         got = self._call("GET", "/v1/licence")
         return Licence.of(got["licence"] if isinstance(got.get("licence"), Mapping) else got)
 
     def set_licence(self, key: str) -> Dict[str, Any]:
         """Deprecated: a rrotor before 0.11.0's way to take a key over its API ({licence, kept}). rrotor 0.11.0 and
-        later have no such route: rrotor 1.1.0 reads its key from RROTOR_LICENCE or GLYPHH_LICENSE_KEY, the file
-        /data/licence.key (read again each minute, no restart) or /etc/rrotor/license.key, or the link to Glyphh's
-        server. A self-hosted rrotor before 0.11.0: LocalOnlyError. A bad key: LicenceError."""
+        later have no such route, and there is no licence to hand in: Glyphh issues none and a rrotor needs none.
+        Kept so code that calls it still imports."""
         got = self._call("PUT", "/v1/licence", raw=key.strip().encode())
         return {"licence": Licence.of(got["licence"]), "kept": bool(got.get("kept"))}
 
     def visibility(self) -> str:
-        """Who may connect to this rrotor (`GET /v1/visibility`): `private`, only its org's members (the default), or
-        `public`, anyone with a Glyphh account, as a plain caller and never its admin. Glyphh keeps the setting."""
+        """What `GET /v1/visibility` answers: `private` or `public`. The setting was who could sign in through a
+        Glyphh account; Glyphh keeps no accounts now, so it decides nothing: who may call a rrotor is who holds one
+        of its keys."""
         return str(self._call("GET", "/v1/visibility")["visibility"])
 
     def set_visibility(self, value: str) -> str:
-        """Make this rrotor `public` or `private` (`PUT /v1/visibility`); answers the setting now kept. The admin's
-        alone (else E_ADMIN). A rrotor with no live link to Glyphh, which keeps the setting: E_LINK_OFFLINE. A local
-        rrotor, which has no public address (only a self-hosted or a hosted one has): E_NOT_SELF_HOSTED."""
+        """`PUT /v1/visibility`. The setting was kept by Glyphh's server, which is gone: a rrotor refuses it,
+        E_LINK_OFFLINE (E_NOT_SELF_HOSTED on a local one; E_ADMIN from any but the admin). Kept so code that calls it
+        still imports; a value other than `private` or `public` is refused before anything is sent."""
         if value not in VISIBILITIES:
             raise RrotorError("E_BAD_REQUEST", f"A rrotor's visibility is private or public, not {value!r}.")
         return str(self._call("PUT", "/v1/visibility", {"visibility": value})["visibility"])
@@ -846,8 +849,8 @@ class Runtime:
 
     def test_connection(self, program: str, connection: str) -> Dict[str, Any]:
         """One `tools/list` of a connection's server: `{program, connection, kind, scope, tools}`, each tool with
-        `in_scope`, what the person picks the scope from (MCP's connection_test). A Glyphh-managed one with no
-        licence: RrotorError E_LICENSE_REQUIRED; a server that failed: E_CONNECTION."""
+        `in_scope`, what the person picks the scope from (MCP's connection_test). A connection of kind `app`, which
+        Glyphh managed and no longer does: RrotorError E_LICENSE_REQUIRED; a server that failed: E_CONNECTION."""
         return dict(self._call("POST", f"/v1/programs/{_q(program)}/connections/{_q(connection)}/test", {}))
 
     # triggers (rrotor 1.1.0): hooks and the dead letter

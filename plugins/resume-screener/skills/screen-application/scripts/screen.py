@@ -1,12 +1,12 @@
-"""The Resume Screener's steps, one command each, for when Ada is asked through the Glyphh connector's tools. Each
+"""The Resume Screener's steps, one command each, for when Ada is asked through your rrotor's ada_* tools. Each
 step keeps what it read in the work folder you name and prints what to ask Ada next, as JSON.
 
     python screen.py read --work DIR --eml application.eml [--role "Backend Engineer"] [--greenhouse record.json]
     python screen.py read --work DIR --email email.txt --file resume.pdf --file cover_letter.docx
-        prints {"asks": [{"part", "model", "data", "top"}]}: call ada_facts once for each
+        prints {"asks": [{"part", "model", "data", "top"}]}: call ada_query (what: "facts") once for each
         (or {"refused": {...}}: the sender checks refused the message; stop and say why)
     python screen.py compare --work DIR --facts facts.json
-        facts.json is {"<part>": <what ada_facts answered for that part>}
+        facts.json is {"<part>": <what ada_query answered for that part>}
         prints {"found": {...}, "cases": {"<signal>": {"model", "data"}}}: call ada_decide once for each
     python screen.py verdict --work DIR --answers answers.json [--told files=fine]
         answers.json is {"<signal>": <what ada_decide answered>}
@@ -60,7 +60,7 @@ def verdict(args: argparse.Namespace) -> dict[str, Any]:
     cases = steps.cases(app)
     for line in out["person"]["signals"]:  # how the person's answer to a signal Ada was unsure of is recorded
         if line["says"] == "unsure" and line["signal"] in cases:
-            record = {"name": steps.PREFIX + line["signal"], "data": cases[line["signal"]]}
+            record = {"model": steps.PREFIX + line["signal"], "data": cases[line["signal"]]}
             line["teach"] = {"tool": "ada_record", "args": record}
     return out | {"keep": {"model": steps.PREFIX + "others", "data": made["others"], "outcome": "alone"}}
 

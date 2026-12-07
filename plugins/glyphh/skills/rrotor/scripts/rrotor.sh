@@ -1,34 +1,43 @@
 #!/bin/sh
-# Install, start, check and connect a local rrotor: the runtime that hosts your programs and CLIs, in a container
-# on this machine, its API on 127.0.0.1 only. Used by the glyphh plugin's rrotor skill; runs by hand too.
+# Install, start, check and connect a rrotor on this machine: the open source runtime (github.com/glyphh-ai/rrotor)
+# that hosts your programs, CLIs and apps, in a container, its API on this machine's loopback only, at the port you
+# name. It also connects, checks and deploys to a rrotor you host elsewhere. Used by the glyphh plugin's rrotor
+# skill; runs by hand too.
 #
-#   rrotor.sh install [--port 7777] [--image IMAGE|pinned] [--runtime auto|container|orbstack|docker]
-#   rrotor.sh connect            # adds rrotor's /mcp to Claude Code (user scope), the token read from its file; then links
-#   rrotor.sh link               # links rrotor to Glyphh: the runtime token from the server (this machine's sign-in) handed to rrotor
-#   rrotor.sh update             # the rrotor release this plugin pins: pulled, the container made again on its volume, linked
-#   rrotor.sh auto-update on|off # on: each Claude Code session start runs `auto` (the glyphh plugin's SessionStart hook)
-#   rrotor.sh auto               # with auto update on and the running rrotor behind the pinned release: update; else nothing
+#   rrotor.sh install --port PORT [--image IMAGE|pinned] [--runtime auto|container|orbstack|docker]
+#                                # no default port: say one (kept for the next install and update); writes the address
+#                                # to ~/.glyphh/rrotor/url, prints RROTOR_URL=<address>, adds its /mcp to Claude Code
+#   rrotor.sh connect            # adds rrotor's /mcp to Claude Code (user scope) at the address below
+#   rrotor.sh update             # the rrotor release this plugin pins: pulled, the container made again on its volume
 #   rrotor.sh status | start | stop
 #   rrotor.sh deploy FOLDER [COMMIT]   # a program's folder at a commit (HEAD), as a git bundle
-#   rrotor.sh uninstall [--purge]      # the container; --purge also its volume (every program, run and secret) and the token
+#   rrotor.sh uninstall [--purge]      # the container; --purge also its volume (every program, run and secret), the
+#                                      # token and the address
+#   rrotor.sh mcp-command              # the `claude mcp add` line, to run by hand
 #
-# Where things are: the container `glyphh-rrotor`, its named volume `glyphh-rrotor-data` (/data), the local token in
-# ~/.glyphh/rrotor/token (0600, never printed; the container gets only its SHA-256), and the settings the container
-# was made with in ~/.glyphh/rrotor/install.env. Every answer is one JSON line on stdout; exit 1 on a failure, with
-# {"ok": false, "error": ...}.
+# The address: RROTOR_URL in the environment, else the file `install` wrote, ~/.glyphh/rrotor/url. There is no
+# default: with neither, a command that needs it says how to set it. The token: RROTOR_TOKEN in the environment, else
+# ~/.glyphh/rrotor/token. For a rrotor hosted elsewhere set both (its token is one of its runtime keys); connect,
+# status and deploy then work on it, and it is installed, started, stopped and updated where it runs.
+#
+# Where things are (GLYPHH_HOME moves ~/.glyphh): the container `glyphh-rrotor`, its named volume
+# `glyphh-rrotor-data` (/data), the local token in ~/.glyphh/rrotor/token (0600, never printed; the container gets
+# only its SHA-256), the address in ~/.glyphh/rrotor/url (0600), and the settings the container was made with in
+# ~/.glyphh/rrotor/install.env. A command's answer is one JSON line, the last on stdout; exit 1 on a failure, with
+# {"ok": false, "error": ...}. The container is given no server: it calls nobody.
 set -eu
 
-PINNED_VERSION="1.1.1"                  # the rrotor release this plugin release was made against (CI holds it equal to hooks/glyphh/rrotor.ts)
+PINNED_VERSION="1.7.2"                  # the rrotor release this plugin release was made against (CI holds it equal to hooks/glyphh/rrotor.ts)
 IMAGE_REPO="ghcr.io/glyphh-ai/rrotor"
 NAME="glyphh-rrotor"
 VOLUME="glyphh-rrotor-data"
-INSIDE=7777
+INSIDE=7777                             # the port rrotor listens on inside the container, never the host's
 LABEL_TOKEN="ai.glyphh.rrotor.local-token-sha256"
 LABEL_IMAGE="ai.glyphh.rrotor.image"
 HOME_DIR="${GLYPHH_HOME:-$HOME/.glyphh}/rrotor"
 TOKEN_FILE="$HOME_DIR/token"
+URL_FILE="$HOME_DIR/url"
 SETTINGS="$HOME_DIR/install.env"
-SERVER="${GLYPHH_SERVER_URL:-https://api.glyphh.ai}"
 
 say() { printf '%s\n' "$1"; }
 json_str() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n'; }
@@ -36,10 +45,9 @@ fail() { say "{\"ok\": false, \"error\": \"$(json_str "$1")\"}"; exit 1; }
 
 # --- settings kept between calls ------------------------------------------------------------------------------------
 
-PORT=7777
+PORT=""                                     # the host port `install --port` was given; none until then
 IMAGE_OVERRIDE=""                           # a developer's own image (--image); empty: the pinned release
 CHOICE="${RROTOR_RUNTIME:-auto}"
-AUTO_UPDATE=off                             # on: updated to the pinned release when a Claude Code session starts
 if [ -f "$SETTINGS" ]; then
   # shellcheck disable=SC1090
   . "$SETTINGS"
@@ -49,8 +57,52 @@ IMAGE=""
 keep_settings() {
   mkdir -p "$HOME_DIR"
   umask 077
-  printf 'PORT=%s\nIMAGE_OVERRIDE=%s\nCHOICE=%s\nAUTO_UPDATE=%s\n' "$PORT" "$IMAGE_OVERRIDE" "$CHOICE" "$AUTO_UPDATE" >"$SETTINGS"
+  printf 'PORT=%s\nIMAGE_OVERRIDE=%s\nCHOICE=%s\n' "$PORT" "$IMAGE_OVERRIDE" "$CHOICE" >"$SETTINGS"
 }
+
+# --- the address and the token: the environment, else the files; never a constant ------------------------------------
+
+ADDRESS=""
+FILE_TOKEN_ONLY=""                          # set by install and update: the container's token is the file's
+
+HOW_ADDRESS="No rrotor address is set. For one on this machine: rrotor.sh install --port <port>. For one hosted elsewhere: export RROTOR_URL=<your rrotor's address> (and RROTOR_TOKEN=<its token>)."
+
+local_address() { printf 'http://127.0.0.1:%s' "$PORT"; }
+
+address() {
+  # Sets ADDRESS from RROTOR_URL, else the file install wrote; fails, saying how to set it, with neither.
+  ADDRESS="${RROTOR_URL:-}"
+  if [ -z "$ADDRESS" ] && [ -s "$URL_FILE" ]; then ADDRESS="$(tr -d ' \n' <"$URL_FILE")"; fi
+  ADDRESS="${ADDRESS%/}"
+  [ -n "$ADDRESS" ] || fail "$HOW_ADDRESS"
+  case "$ADDRESS" in
+    http://* | https://*) ;;
+    *) fail "The rrotor address is http(s)://host[:port], not $ADDRESS." ;;
+  esac
+}
+
+keep_address() {
+  mkdir -p "$HOME_DIR"
+  chmod 700 "$HOME_DIR"
+  umask 077
+  printf '%s\n' "$ADDRESS" >"$URL_FILE"
+  chmod 600 "$URL_FILE"
+}
+
+env_token() { [ -z "$FILE_TOKEN_ONLY" ] && [ -n "${RROTOR_TOKEN:-}" ]; }
+
+have_token() { env_token || [ -s "$TOKEN_FILE" ]; }
+
+bearer() {
+  if env_token; then printf '%s' "$RROTOR_TOKEN"; else tr -d ' \n' <"$TOKEN_FILE"; fi
+}
+
+need_token() {
+  have_token || fail "No rrotor token: set RROTOR_TOKEN, or keep it in $TOKEN_FILE (0600). install makes one for a rrotor on this machine."
+}
+
+# Whether the rrotor at ADDRESS is the container this script made here (not one hosted elsewhere).
+is_here() { [ -n "$PORT" ] && [ "$ADDRESS" = "$(local_address)" ]; }
 
 # --- which container runtime (Apple's container, then OrbStack, then Docker) -----------------------------------------
 
@@ -96,7 +148,7 @@ try_docker() {
   CLI="$d"
 }
 
-detect() {
+find_runtime() {
   case "$CHOICE" in
     auto) try_container || try_orbstack || try_docker || true ;;
     container) try_container || true ;;
@@ -104,6 +156,10 @@ detect() {
     docker) try_docker || true ;;
     *) fail "--runtime is auto, container, orbstack or docker." ;;
   esac
+}
+
+detect() {
+  find_runtime
   [ -n "$KIND" ] && return 0
   if [ "$CHOICE" != auto ]; then
     fail "rrotor would run in $CHOICE, which is not running here. Start it, or use --runtime auto."
@@ -138,15 +194,6 @@ token() {
 
 # --- the container ---------------------------------------------------------------------------------------------------
 
-server_for_container() {
-  # this machine's localhost is not the container's: a Glyphh server under test on localhost is the host's
-  if [ "$KIND" = container ]; then
-    printf '%s' "$SERVER"
-  else
-    printf '%s' "$SERVER" | sed -E 's#^(https?://)(localhost|127\.0\.0\.1)([:/]|$)#\1host.docker.internal\3#'
-  fi
-}
-
 found_state() {
   # "running|stopped|missing <token sha> <image>"
   out="$($CLI inspect "$NAME" 2>/dev/null || true)"
@@ -172,7 +219,8 @@ found_state() {
 }
 
 run_container() {
-  envs="-e RROTOR_MODE=local -e RROTOR_SERVER=$(server_for_container) -e RROTOR_HOST_PORT=$PORT -e RROTOR_LOCAL_TOKEN_SHA256=$TOKEN_SHA"
+  # No RROTOR_SERVER is given: rrotor then calls nobody.
+  envs="-e RROTOR_MODE=local -e RROTOR_HOST_PORT=$PORT -e RROTOR_LOCAL_TOKEN_SHA256=$TOKEN_SHA"
   labels="--label $LABEL_TOKEN=$TOKEN_SHA --label $LABEL_IMAGE=$IMAGE"
   publish="127.0.0.1:$PORT:$INSIDE"
   if [ "$KIND" = container ]; then
@@ -196,12 +244,10 @@ remove_container() {
   if [ "$KIND" = container ]; then $CLI delete --force "$NAME" >/dev/null 2>&1 || true; else $CLI rm --force "$NAME" >/dev/null 2>&1 || true; fi
 }
 
-url() { printf 'http://127.0.0.1:%s' "$PORT"; }
-
 wait_up() {
   i=0
   while [ "$i" -lt 60 ]; do
-    if curl -fsS --max-time 2 "$(url)/healthz" >/dev/null 2>&1; then return 0; fi
+    if curl -fsS --max-time 2 "$ADDRESS/healthz" >/dev/null 2>&1; then return 0; fi
     sleep 1
     i=$((i + 1))
   done
@@ -209,22 +255,24 @@ wait_up() {
 }
 
 api() {
-  # api METHOD PATH [BODY-FILE]: rrotor's answer; the token sent from its file, never on the command line
+  # api METHOD PATH [BODY-FILE]: rrotor's answer; the token sent from a 0600 file, never on the command line
   method="$1"
   path="$2"
   if [ $# -ge 3 ]; then
-    curl -sS --max-time 120 -X "$method" -H "@$HEADER" -H 'content-type: application/json' --data-binary "@$3" "$(url)$path"
+    curl -sS --max-time 120 -X "$method" -H "@$HEADER" -H 'content-type: application/json' --data-binary "@$3" "$ADDRESS$path"
   else
-    curl -sS --max-time 30 -X "$method" -H "@$HEADER" "$(url)$path"
+    curl -sS --max-time 30 -X "$method" -H "@$HEADER" "$ADDRESS$path"
   fi
 }
 
 header_file() {
   HEADER="$(mktemp "${TMPDIR:-/tmp}/rrotor-header.XXXXXX")"
   chmod 600 "$HEADER"
-  printf 'Authorization: Bearer %s\n' "$(tr -d ' \n' <"$TOKEN_FILE")" >"$HEADER"
+  printf 'Authorization: Bearer %s\n' "$(bearer)" >"$HEADER"
   trap 'rm -f "$HEADER"' EXIT
 }
+
+json_field() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
 
 userns_hint() {
   f=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
@@ -234,13 +282,27 @@ userns_hint() {
 }
 
 mcp_command() {
-  printf "claude mcp add --transport http --scope user rrotor %s/mcp --header \"Authorization: Bearer \$(cat %s)\"" "$(url)" "$TOKEN_FILE"
+  # The line to run by hand: the token named by where it is kept, never printed.
+  if env_token; then
+    printf "claude mcp add --transport http --scope user rrotor %s/mcp --header \"Authorization: Bearer \$RROTOR_TOKEN\"" "$ADDRESS"
+  else
+    printf "claude mcp add --transport http --scope user rrotor %s/mcp --header \"Authorization: Bearer \$(cat %s)\"" "$ADDRESS" "$TOKEN_FILE"
+  fi
+}
+
+add_to_claude() {
+  # rrotor's MCP server added to Claude Code (user scope) at ADDRESS; false where claude is missing or refuses.
+  command -v claude >/dev/null 2>&1 || return 1
+  claude mcp remove --scope user rrotor >/dev/null 2>&1 || true
+  claude mcp add --transport http --scope user rrotor "$ADDRESS/mcp" --header "Authorization: Bearer $(bearer)" >/dev/null 2>&1
 }
 
 # --- commands --------------------------------------------------------------------------------------------------------
 
 cmd_install() {
+  was="$PORT"
   while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || fail "$1 takes a value. install takes --port, --image and --runtime."
     case "$1" in
       --port) PORT="$2"; shift 2 ;;
       --image) IMAGE_OVERRIDE="$2"; shift 2 ;; # `--image pinned` goes back to the pinned release
@@ -248,108 +310,50 @@ cmd_install() {
       *) fail "install takes --port, --image and --runtime." ;;
     esac
   done
-  case "$PORT" in '' | *[!0-9]*) fail "--port is a number." ;; esac
+  [ -n "$PORT" ] || fail "install --port <port>: say which port on this machine rrotor answers on; there is no default."
+  case "$PORT" in *[!0-9]*) fail "--port is a number." ;; esac
   [ "$IMAGE_OVERRIDE" = pinned ] && IMAGE_OVERRIDE=""
   IMAGE="${IMAGE_OVERRIDE:-$IMAGE_REPO:$PINNED_VERSION}"
   command -v curl >/dev/null 2>&1 || fail "curl is needed."
   detect
+  FILE_TOKEN_ONLY=1
   token
   keep_settings
+  ADDRESS="$(local_address)"
+  # shellcheck disable=SC2046
   set -- $(found_state)
   state="$1"
-  if [ "$state" != missing ] && { [ "$2" != "$TOKEN_SHA" ] || [ "$3" != "$IMAGE" ]; }; then
-    remove_container # another token or image: made again; the volume (programs, runs, secrets) stays
+  if [ "$state" != missing ] && { [ "$2" != "$TOKEN_SHA" ] || [ "$3" != "$IMAGE" ] || [ "$was" != "$PORT" ]; }; then
+    remove_container # another token, image or port: made again; the volume (programs, runs, secrets) stays
     state=missing
   fi
   if [ "$state" = missing ]; then
     if ! $CLI image pull "$IMAGE" >/dev/null 2>&1; then
-      fail "Could not pull $IMAGE. If it is private, sign in (docker login ghcr.io) or wait until it is public; a local build can be given with --image."
+      fail "Could not pull $IMAGE. Check the network and that the tag exists; a local build can be given with --image."
     fi
     run_container || fail "The container would not start: $($CLI logs "$NAME" 2>&1 | tail -n 3 | tr '\n' ' ')"
   elif [ "$state" = stopped ]; then
     $CLI start "$NAME" >/dev/null
   fi
-  wait_up || fail "rrotor did not answer on $(url) within a minute. Its log: $($CLI logs "$NAME" 2>&1 | tail -n 5 | tr '\n' ' ')"
+  wait_up || fail "rrotor did not answer on $ADDRESS within a minute. Its log: $($CLI logs "$NAME" 2>&1 | tail -n 5 | tr '\n' ' ')"
   header_file
   health="$(api GET /v1/health)"
   printf '%s' "$health" | grep -q '"version"' || fail "rrotor answered, but not to its token: $health"
   ready=true
   printf '%s' "$health" | tr -d ' ' | grep -q '"ready":false' && ready=false
-  say "{\"ok\": true, \"runtime\": \"$KIND\", \"image\": \"$(json_str "$IMAGE")\", \"url\": \"$(url)\", \"mcp\": \"$(url)/mcp\", \"token_file\": \"$(json_str "$TOKEN_FILE")\", \"sandbox_ready\": $ready, \"hint\": \"$(json_str "$(userns_hint)")\", \"connect\": \"$(json_str "$(mcp_command)")\"}"
+  keep_address
+  connected=false
+  add_to_claude && connected=true
+  say "RROTOR_URL=$ADDRESS"
+  say "{\"ok\": true, \"runtime\": \"$KIND\", \"image\": \"$(json_str "$IMAGE")\", \"url\": \"$ADDRESS\", \"mcp\": \"$ADDRESS/mcp\", \"url_file\": \"$(json_str "$URL_FILE")\", \"token_file\": \"$(json_str "$TOKEN_FILE")\", \"sandbox_ready\": $ready, \"hint\": \"$(json_str "$(userns_hint)")\", \"connected\": $connected, \"connect\": \"$(json_str "$(mcp_command)")\"}"
 }
 
 cmd_connect() {
-  [ -s "$TOKEN_FILE" ] || fail "No local token yet: install first."
+  address
+  need_token
   command -v claude >/dev/null 2>&1 || fail "The claude command is not on PATH. Run this yourself: $(mcp_command)"
-  claude mcp remove --scope user rrotor >/dev/null 2>&1 || true
-  claude mcp add --transport http --scope user rrotor "$(url)/mcp" \
-    --header "Authorization: Bearer $(tr -d ' \n' <"$TOKEN_FILE")" >/dev/null 2>&1 \
-    || fail "claude mcp add refused. Run this yourself: $(mcp_command)"
-  link=skipped
-  if [ -s "$INSTALL_FILE" ] && curl -fsS --max-time 2 "$(url)/healthz" >/dev/null 2>&1; then
-    header_file
-    link_state
-    if [ "$LINK_STATE" = no_token ]; then do_link; link="$LINK_RESULT"; else link="${LINK_STATE:-unknown}"; fi
-  fi
-  say "{\"ok\": true, \"mcp\": \"rrotor\", \"url\": \"$(url)/mcp\", \"scope\": \"user\", \"link\": \"$(json_str "$link")\", \"next\": \"Restart Claude Code (or run /mcp) to load rrotor's tools.\"}"
-}
-
-# --- the link to Glyphh: the runtime token the server issues to this machine's sign-in, handed to rrotor ----------------
-
-INSTALL_FILE="${GLYPHH_HOME:-$HOME/.glyphh}/install.json"
-
-json_field() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
-
-link_state() {
-  # The link's state and runtime id as rrotor reports them (GET /v1/health); empty when it cannot be asked.
-  health="$(api GET /v1/health 2>/dev/null || true)"
-  LINK_STATE="$(printf '%s' "$health" | sed -n 's/.*"link": *{[^}]*"state": *"\([^"]*\)".*/\1/p' | head -n 1)"
-  LINK_RUNTIME="$(printf '%s' "$health" | json_field runtime_id)"
-}
-
-do_link() {
-  # Links rrotor to Glyphh; sets LINK_RESULT (linked | connecting | <state>) and LINK_RUNTIME. Fails on a refusal.
-  [ -s "$INSTALL_FILE" ] || fail "This machine is not signed in to Glyphh: run /glyphh signin (or ask Claude to sign in to Glyphh), then link again."
-  install_token="$(json_field token <"$INSTALL_FILE")"
-  [ -n "$install_token" ] || fail "No sign-in token in $INSTALL_FILE: sign in to Glyphh again."
-  auth="$(mktemp "${TMPDIR:-/tmp}/glyphh-auth.XXXXXX")"
-  chmod 600 "$auth"
-  printf 'Authorization: Bearer %s\n' "$install_token" >"$auth"
-  issued="$(curl -sS --max-time 30 -X POST -H "@$auth" -H 'content-type: application/json' "$SERVER/v1/runtime/local" 2>&1)"
-  rm -f "$auth"
-  runtime_id="$(printf '%s' "$issued" | json_field runtime_id)"
-  runtime_token="$(printf '%s' "$issued" | json_field token)"
-  if [ -z "$runtime_id" ] || [ -z "$runtime_token" ]; then
-    message="$(printf '%s' "$issued" | json_field message)"
-    fail "The server issued no runtime token: ${message:-$issued}"
-  fi
-  body="$(mktemp "${TMPDIR:-/tmp}/rrotor-link.XXXXXX")"
-  chmod 600 "$body"
-  printf '{"runtime_id": "%s", "token": "%s"}' "$runtime_id" "$runtime_token" >"$body"
-  handed="$(api PUT /v1/runtime/token "$body")"
-  rm -f "$body"
-  printf '%s' "$handed" | grep -q '"error"' && fail "rrotor refused the token: $(printf '%s' "$handed" | json_field message)"
-  i=0
-  LINK_RESULT=connecting
-  while [ "$i" -lt 20 ]; do
-    link_state
-    case "$LINK_STATE" in
-      online) LINK_RESULT=linked; break ;;
-      connecting | backoff | no_token | follower | "") ;;
-      *) LINK_RESULT="$LINK_STATE"; break ;;
-    esac
-    sleep 1
-    i=$((i + 1))
-  done
-  LINK_RUNTIME="$runtime_id"
-}
-
-cmd_link() {
-  [ -s "$TOKEN_FILE" ] || fail "No local token yet: install first."
-  curl -fsS --max-time 2 "$(url)/healthz" >/dev/null 2>&1 || fail "rrotor is not answering at $(url): start it first."
-  header_file
-  do_link
-  say "{\"ok\": true, \"link\": \"$(json_str "$LINK_RESULT")\", \"runtime_id\": \"$(json_str "$LINK_RUNTIME")\", \"shows\": \"the platform's Runtimes page, its apps in the organisation's catalogue, the organisation's licence key\"}"
+  add_to_claude || fail "claude mcp add refused. Run this yourself: $(mcp_command)"
+  say "{\"ok\": true, \"mcp\": \"rrotor\", \"url\": \"$ADDRESS/mcp\", \"scope\": \"user\", \"next\": \"Restart Claude Code (or run /mcp) to load rrotor's tools.\"}"
 }
 
 # Whether a running rrotor's version is a release before the pinned one (a dev build's odd version never is).
@@ -358,51 +362,43 @@ is_behind() {
   [ "$1" != "$PINNED_VERSION" ] && [ "$(printf '%s\n%s\n' "$1" "$PINNED_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$1" ]
 }
 
-cmd_auto_update() {
-  case "${1:-}" in
-    on | off) AUTO_UPDATE="$1" ;;
-    *) fail "auto-update on|off" ;;
-  esac
-  keep_settings
-  say "{\"ok\": true, \"auto_update\": \"$AUTO_UPDATE\", \"pinned\": \"$PINNED_VERSION\"}"
-}
-
-# What the glyphh plugin's SessionStart hook runs, in the background, while auto update is on: the running rrotor
-# updated to the pinned release when it is behind it; nothing (and no container runtime asked) otherwise.
-cmd_auto() {
-  skip() { say "{\"ok\": true, \"updated\": false, \"why\": \"$1\"}"; }
-  [ "$AUTO_UPDATE" = on ] || { skip "auto update is off"; return; }
-  [ -z "$IMAGE_OVERRIDE" ] || { skip "it runs your own image"; return; }
-  [ -s "$TOKEN_FILE" ] || { skip "not installed"; return; }
-  curl -fsS --max-time 2 "$(url)/healthz" >/dev/null 2>&1 || { skip "not running"; return; }
-  header_file
-  version="$(api GET /v1/health | json_field version)"
-  is_behind "$version" || { skip "on $version"; return; }
-  cmd_update
-}
-
+# The rrotor at the address: whether it answers, its version against the pinned release, and, when a container
+# runtime is here, the container. One hosted elsewhere needs no runtime here.
 cmd_status() {
-  detect
-  set -- $(found_state)
+  address
+  find_runtime
+  container=missing
+  image="-"
+  if [ -n "$KIND" ]; then
+    # shellcheck disable=SC2046
+    set -- $(found_state)
+    container="$1"
+    image="$3"
+  fi
   up=false
-  curl -fsS --max-time 2 "$(url)/healthz" >/dev/null 2>&1 && up=true
+  curl -fsS --max-time 2 "$ADDRESS/healthz" >/dev/null 2>&1 && up=true
   version=""
-  LINK_STATE=""
-  LINK_RUNTIME=""
-  if [ "$up" = true ] && [ -s "$TOKEN_FILE" ]; then
+  if [ "$up" = true ] && have_token; then
     header_file
     version="$(api GET /v1/health | json_field version)"
-    link_state
   fi
   behind=false
   is_behind "$version" && behind=true
-  say "{\"ok\": true, \"runtime\": \"$KIND\", \"container\": \"$1\", \"answering\": $up, \"version\": \"$(json_str "$version")\", \"pinned\": \"$PINNED_VERSION\", \"update_available\": $behind, \"image\": \"$(json_str "$3")\", \"url\": \"$(url)\", \"link\": \"$(json_str "${LINK_STATE:-unknown}")\", \"runtime_id\": \"$(json_str "$LINK_RUNTIME")\"}"
+  here=false
+  is_here && here=true
+  say "{\"ok\": true, \"url\": \"$(json_str "$ADDRESS")\", \"answering\": $up, \"version\": \"$(json_str "$version")\", \"pinned\": \"$PINNED_VERSION\", \"update_available\": $behind, \"on_this_machine\": $here, \"runtime\": \"${KIND:-none}\", \"container\": \"$container\", \"image\": \"$(json_str "$image")\"}"
 }
 
 # The pinned release, pulled and run on the same volume, port and token: what `install` does once the pin moved,
-# with a developer's `--image` override dropped (an update is to the release). Then the link, as `start` makes it.
+# with a developer's `--image` override dropped (an update is to the release). Only the container this script made:
+# a rrotor hosted elsewhere is updated where it runs.
 cmd_update() {
+  [ -n "$PORT" ] || fail "No rrotor was installed on this machine by this script (rrotor.sh install --port <port>). One hosted elsewhere is updated where it runs: pull $IMAGE_REPO:$PINNED_VERSION there."
+  address
+  is_here || fail "The rrotor at $ADDRESS is not the container on this machine: it is updated where it runs (pull $IMAGE_REPO:$PINNED_VERSION there)."
   detect
+  FILE_TOKEN_ONLY=1
+  # shellcheck disable=SC2046
   set -- $(found_state)
   before=""
   if [ "$1" = running ] && [ -s "$TOKEN_FILE" ]; then
@@ -410,28 +406,19 @@ cmd_update() {
     before="$(api GET /v1/health | json_field version)"
   fi
   IMAGE_OVERRIDE=""
-  out="$(cmd_install --image pinned)" || { say "$out"; exit 1; }
+  out="$(cmd_install --image pinned)" || { say "$out" | tail -n 1; exit 1; }
   header_file
   after="$(api GET /v1/health | json_field version)"
-  link=skipped
-  if [ -s "$INSTALL_FILE" ]; then
-    link_state
-    if [ "$LINK_STATE" = no_token ]; then do_link; link="$LINK_RESULT"; else link="${LINK_STATE:-unknown}"; fi
-  fi
-  say "{\"ok\": true, \"from\": \"$(json_str "$before")\", \"to\": \"$(json_str "$after")\", \"image\": \"$IMAGE_REPO:$PINNED_VERSION\", \"url\": \"$(url)\", \"link\": \"$(json_str "$link")\", \"note\": \"Claude Code loads rrotor's tools again at /mcp or its next start.\"}"
+  say "{\"ok\": true, \"from\": \"$(json_str "$before")\", \"to\": \"$(json_str "$after")\", \"image\": \"$IMAGE_REPO:$PINNED_VERSION\", \"url\": \"$ADDRESS\", \"note\": \"Claude Code loads rrotor's tools again at /mcp or its next start.\"}"
 }
 
 cmd_start() {
+  [ -n "$PORT" ] || fail "No rrotor was installed on this machine: rrotor.sh install --port <port>."
   detect
+  ADDRESS="$(local_address)"
   $CLI start "$NAME" >/dev/null 2>&1 || fail "No container $NAME: install first."
-  wait_up || fail "rrotor did not answer within a minute."
-  link=skipped
-  if [ -s "$INSTALL_FILE" ] && [ -s "$TOKEN_FILE" ]; then
-    header_file
-    link_state
-    if [ "$LINK_STATE" = no_token ]; then do_link; link="$LINK_RESULT"; else link="${LINK_STATE:-unknown}"; fi
-  fi
-  say "{\"ok\": true, \"container\": \"running\", \"url\": \"$(url)\", \"link\": \"$(json_str "$link")\"}"
+  wait_up || fail "rrotor did not answer on $ADDRESS within a minute."
+  say "{\"ok\": true, \"container\": \"running\", \"url\": \"$ADDRESS\"}"
 }
 
 cmd_stop() {
@@ -446,7 +433,7 @@ cmd_uninstall() {
   purged=false
   if [ "${1:-}" = --purge ]; then
     if [ "$KIND" = container ]; then $CLI volume delete "$VOLUME" >/dev/null 2>&1 || true; else $CLI volume rm "$VOLUME" >/dev/null 2>&1 || true; fi
-    rm -f "$TOKEN_FILE" "$SETTINGS"
+    rm -f "$TOKEN_FILE" "$URL_FILE" "$SETTINGS"
     purged=true
   fi
   command -v claude >/dev/null 2>&1 && claude mcp remove --scope user rrotor >/dev/null 2>&1 || true
@@ -457,7 +444,8 @@ cmd_deploy() {
   folder="${1:-}"
   commit="${2:-HEAD}"
   [ -n "$folder" ] || fail "deploy FOLDER [COMMIT]"
-  [ -s "$TOKEN_FILE" ] || fail "No local token: install first."
+  address
+  need_token
   sha="$(git -C "$folder" rev-parse --verify "$commit^{commit}" 2>/dev/null)" || fail "$commit is not a commit in $folder: commit the program first."
   git -C "$folder" cat-file -e "$sha:glyphh.json" 2>/dev/null || fail "The commit has no glyphh.json at the folder's root."
   ref=HEAD
@@ -466,7 +454,7 @@ cmd_deploy() {
   git -C "$folder" bundle create "$work/program.bundle" "$ref" >/dev/null 2>&1 || fail "git could not bundle the commit."
   { printf '{"commit": "%s", "bundle": "' "$sha"; base64 <"$work/program.bundle" | tr -d '\n'; printf '"}'; } >"$work/body.json"
   header_file
-  answer="$(api POST /v1/programs/deploy "$work/body.json")"
+  answer="$(api POST /v1/programs/deploy "$work/body.json")" || { rm -rf "$work"; fail "rrotor is not answering at $ADDRESS."; }
   rm -rf "$work"
   printf '%s' "$answer" | grep -q '"error"' && fail "$answer"
   say "$answer"
@@ -475,15 +463,12 @@ cmd_deploy() {
 case "${1:-}" in
   install) shift; cmd_install "$@" ;;
   connect) cmd_connect ;;
-  link) cmd_link ;;
   status) cmd_status ;;
   update) cmd_update ;;
-  auto-update) shift; cmd_auto_update "$@" ;;
-  auto) cmd_auto ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
   uninstall) shift; cmd_uninstall "$@" ;;
   deploy) shift; cmd_deploy "$@" ;;
-  mcp-command) mcp_command; printf '\n' ;;
-  *) say "usage: rrotor.sh install|connect|link|update|auto-update on|off|auto|status|start|stop|uninstall [--purge]|deploy FOLDER [COMMIT]|mcp-command"; exit 2 ;;
+  mcp-command) address; mcp_command; printf '\n' ;;
+  *) say "usage: rrotor.sh install --port PORT|connect|update|status|start|stop|uninstall [--purge]|deploy FOLDER [COMMIT]|mcp-command"; exit 2 ;;
 esac

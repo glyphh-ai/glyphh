@@ -1,16 +1,16 @@
 ---
 name: publish
-description: Publish what Claude made (a Claude Code artifact, a React page, a Markdown document or a Claude Doc, a Mermaid or SVG diagram, a deck or a design exported to PDF or an image, a dashboard) to the person's organisation as an app on its own rrotor, where an admin or a reviewer approves it and the organisation's people open it. Use when the person says "publish this to my org", "put this on our rrotor", "share this dashboard with the team through Glyphh", or runs /glyphh:publish. Not for publishing to claude.ai (Claude Code does that itself) and not for programs without a page (the rrotor-programs skill).
+description: Publish what Claude made (a Claude Code artifact, a React page, a Markdown document or a Claude Doc, a Mermaid or SVG diagram, a deck or a design exported to PDF or an image, a dashboard) to the person's own rrotor as an app, served from there and, where that rrotor reviews changes, approved by its admin first. Use when the person says "publish this to my rrotor", "put this on our rrotor", "serve this dashboard from rrotor", or runs /glyphh:publish. Not for publishing to claude.ai (Claude Code does that itself) and not for programs without a page (the rrotor-programs skill).
 ---
 
-# Publish an app to the organisation
+# Publish an app to your rrotor
 
-What Claude made in this session becomes an **app** on the organisation's rrotor: a program of `"kind": "app"` that
-rrotor serves at `https://<host>/apps/<name>/` to people signed in to Glyphh for that rrotor whose roles allow it,
-once a reviewer has approved it. The file never goes through Glyphh's server: it goes from this session to the
-rrotor, and the server keeps only the catalogue entry (title, description, type, version, roles, who published it,
-its review state). "Artifact" is Claude's word for the file in the session; on the rrotor, in the catalogue, in
-Claude and on the platform it is an app.
+What Claude made in this session becomes an **app** on the person's own rrotor: a program of `"kind": "app"` that
+rrotor serves at `<the rrotor's address>/apps/<name>/`. The file goes from this session to that rrotor and nowhere
+else. "Artifact" is Claude's word for the file in the session; on the rrotor it is an app.
+
+The rrotor's address is never assumed: it is `RROTOR_URL`, else the file the rrotor skill's installer wrote
+(`~/.glyphh/rrotor/url`). `/glyphh` says which is in use, or how to set one.
 
 Do it in this order.
 
@@ -55,9 +55,8 @@ never inferred: say them in `type`. Any other file is refused by rrotor (`E_INPU
   a hyphen is refused, `E_INPUTS`); confirm it with the person since it is the address (`/apps/<name>/`) and a new
   version of the same name replaces the old one.
 - **title** (up to 120 characters) and a one-line **description**: what it shows, in the person's words.
-- **roles**: which roles may open it. A role is a group name from the organisation's identity provider (what
-  single sign-on gives each person) or `admin` or `member`. Default: everyone in the organisation (`[]`). Ask only
-  if the person did not say.
+- **roles**: leave them out (`[]`) unless the person names some. A local rrotor serves its apps to the browser on
+  its own machine and ignores roles.
 
 ## 4. A React page
 
@@ -101,10 +100,9 @@ The type is `dashboard`. Say which you did, in one line each.
 
 ## 6. Publish
 
-Call the rrotor's `app_publish` tool (on the rrotor the organisation runs; the rrotor skill connects it). The
-person can do the same from the mod without Claude: `/glyphh publish <file> [--name n] [--title t] [--description
-d] [--type t] [--roles a,b]` sends one file to the local rrotor, and `/glyphh apps` shows the organisation's list
-(a type filter; a reviewer's Approve, Reject and Retire) in the panel.
+Call the rrotor's `app_publish` tool (the rrotor skill connects the person's rrotor to Claude Code). The person can
+do the same from the mod without Claude: `/glyphh publish <file> [--name n] [--title t] [--description d]
+[--type t] [--roles a,b]` sends one file to their rrotor, and `apps_list` lists the apps it holds.
 
 **No `app_publish` among `mcp__rrotor__*`** while `programs_list` is there: the rrotor is older than this plugin
 (before 0.2.0 it had no apps; before 0.3.0 only HTML and Markdown; before 0.4.0 no graph; before 0.11.0 no Ada
@@ -119,7 +117,7 @@ loads the tools again at `/mcp` or its next start, and publish from there; or pu
   "title": "Deploy failures",
   "description": "Last week's deploy failures by service.",
   "type": "dashboard",
-  "roles": ["sre", "admin"],
+  "roles": [],
   "files": { "index.html": "<the page's text>" },
   "entry": "index.html",
   "functions": { "failures": { "description": "The failures by service", "inputs": { "type": "object" } } },
@@ -135,44 +133,42 @@ defaults to `index.html` (the one file, when there is one); `type` is the table'
 `ctx.graph`), `ada` (`"read"`: they ask the rrotor's Ada models with `ctx.ada`), `limits`, and `databases`
 (`["sqlite"]`, for a cache) and `schedules` (rrotor takes both though the tool's schema does not list them) only when
 the page calls functions. The tool answers `{program, version, commit_sha, deployed_at, type, active, state, url}`. A refusal is
-`{error: {code, message}}`: say the message (`E_INPUTS` and `E_MANIFEST` say what to fix; `E_FORBIDDEN` on a
-self-hosted rrotor means the session is not signed in to Glyphh for it: publishing is a person's act, never a
-key's).
+`{error: {code, message}}`: say the message (`E_INPUTS` and `E_MANIFEST` say what to fix).
 
-A new version of an app already approved is deployed but not served until it is approved in turn: the approved
-version stays up. Where the rrotor's owner has new programs or new versions wait for its admin (`RROTOR_REVIEW`, the
-rrotor skill), the answer is `state: pending` with its `review` request: the admin approves it on the rrotor
-(`program_approve`) before the catalogue's review, so say both.
+**Which rrotor takes a publish.** A local rrotor's token publishes, and its `/apps/*` is served to the browser on
+its own machine. A rrotor at a public address (`self` mode) refuses `app_publish` from a runtime key (`E_FORBIDDEN`,
+as of rrotor 1.7.2): say so plainly, with rrotor's message, and do not work around it.
+
+**Review.** The rrotor's admin (the local token, or a runtime key its owner named as admin) reviews, and the
+admin's own changes never wait: a publish with the local token is served at once (`active: true`). Where the
+rrotor's owner has changes wait (`RROTOR_REVIEW`, the rrotor skill) and the publisher is not its admin, the answer
+is `state: pending` with its `review` request, and nothing is served until the admin approves it (`reviews` shows
+what waits, `program_approve` and `program_reject` decide).
 
 ## 7. Tell the person
 
-- The app is **awaiting review**, and who reviews: the organisation's admin, and the reviewer groups set on the
-  platform's Settings → Auth. `whoami` (the Glyphh connector) says whether the person is a reviewer themselves
-  (`reviewer: true`): then offer to approve it right away with `app_approve` (the `apps` tool lists it with its id
-  under `state: "draft"`).
-- The **Open** link: the `url` the tool answered. Viewers sign in to Glyphh there once.
-- Where it is listed: the Apps page on the platform, the `apps` tool in Claude (its cards: search, a type filter,
-  Open, and for reviewers Approve and Reject), and `/glyphh apps` in the mod. Once approved, the rrotor also lists
-  its page in Claude as the tool `<name>__open` (an applet), for whoever its roles let open it.
+- Whether it is **served now** (`active: true`) or **waits for the rrotor's admin** (`state: pending`). `/glyphh
+  publish` says the same: "Published <title> (<type>) as <program> v<version> to your rrotor at <address>.", then
+  "It is served now." or "It waits for this rrotor's admin to approve it.", then "Open: <url>".
+- The **Open** link: the `url` the tool answered.
+- Where it is listed: `apps_list`. The rrotor also lists its page in Claude as the tool `<name>__open` (an applet).
 
 ## Example: a static page
 
-The person: "publish the release notes page to my org". Claude finds `/tmp/claude-artifacts/release-notes.html`,
-agrees `release_notes`, "Release notes, 1.7", "What changed in 1.7, for the whole company", roles everyone; the
-page has no connector calls; calls `app_publish` with `files: {"index.html": ...}`, `type: "page"` and nothing
-else; answers: "Published release_notes v1 (page) to the rrotor, awaiting review by your admin (you are not a
-reviewer). Open: https://rrotor.acme.com/apps/release_notes/".
+The person: "publish the release notes page to my rrotor". Claude finds `/tmp/claude-artifacts/release-notes.html`,
+agrees `release_notes`, "Release notes, 1.7", "What changed in 1.7"; the page has no connector calls; calls
+`app_publish` with `files: {"index.html": ...}`, `type: "page"` and nothing else; answers: "Published
+release_notes v1 (page) to your rrotor. It is served now. Open: <the url the tool answered>".
 
 ## Example: a deck
 
-The person: "share the Q3 review deck with the leadership group". It is a Claude Slides deck: Claude asks them to
-export it as PDF from claude.ai and name the path; reads it as bytes; calls `app_publish` with `files:
-{"index.pdf": {"base64": "..."}}`, `type: "deck"`, `roles: ["leadership"]`. Then: "Published q3_review v1 (deck),
-leadership only, awaiting review."
+The person: "put the Q3 review deck on my rrotor". It is a Claude Slides deck: Claude asks them to export it as
+PDF from claude.ai and name the path; reads it as bytes; calls `app_publish` with `files: {"index.pdf":
+{"base64": "..."}}`, `type: "deck"`. Then: "Published q3_review v1 (deck). It is served now."
 
 ## Example: a Claude Dashboard rebuilt
 
-The person: "put my deploy_failures dashboard on our rrotor, SRE only". It is a Claude Dashboard on claude.ai with
+The person: "put my deploy_failures dashboard on our rrotor". It is a Claude Dashboard on claude.ai with
 one chart whose SQL reads BigQuery. Claude asks for the query and that they use `bq`; writes `program.py`:
 
 ```python
@@ -193,6 +189,7 @@ def failures(ctx: Ctx, inputs: dict) -> Result:
 
 replaces the chart's data with `fetch("/apps/deploy_failures/call/failures", {method: "POST", headers:
 {"content-type": "application/json"}, body: "{}"})` and shows `refreshed_at` under the chart, and calls
-`app_publish` with `type: "dashboard"`, `roles: ["sre", "admin"]`, `functions`, `program` and `clis: ["bq"]`.
-Then: "Published deploy_failures v1 (dashboard), SRE and admins only, awaiting review. Each viewer signs `bq` in
-once with cli_login. You are a reviewer: approve it now?"
+`app_publish` with `type: "dashboard"`, `functions`, `program` and `clis: ["bq"]`. The publish brings in a CLI, so
+where the rrotor reviews dependencies and the publisher is not its admin it answers `state: pending`. Then:
+"Published deploy_failures v1 (dashboard). It waits for this rrotor's admin to approve it. `bq` is signed in once
+with cli_login."

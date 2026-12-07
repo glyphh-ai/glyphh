@@ -1,6 +1,6 @@
-"""The Resume Screener end to end through the Glyphh SDK (pip install glyphh pypdf), for when the connector's tools
-are not there: the same steps in the same order (screener/steps.py), with Ada asked from here. The address and the
-key are your own, and no address is built in: `glyphh login --url <where your Ada answers>` (glyphh 5 or later), or
+"""The Resume Screener end to end through the Glyphh SDK (pip install glyphh pypdf), for when your rrotor's ada_*
+tools are not there: the same steps in the same order (screener/steps.py), with Ada asked from here. The address and
+the key are your own, and no address is built in: `glyphh login --url <where your Ada answers>` (glyphh 5 or later), or
 GLYPHH_ADA_URL and GLYPHH_API_KEY. With either missing, it stops and says how to set it.
 
     python run.py --eml application.eml [--role "Backend Engineer"] [--keep]

@@ -1,8 +1,9 @@
-"""`glyphh`: Ada Cloud from a terminal, for people and for agents with a shell. Every command prints the API's own
-answer as JSON on stdout; a refusal prints `{"error": {code, message, ...}}` on stderr and exits 1, a usage
-mistake exits 2. It runs on an API key: GLYPHH_API_KEY, or the one `glyphh login` keeps for this machine.
+"""`glyphh`: the Ada models of a rrotor you host, from a terminal, for people and for agents with a shell. Every
+command prints the API's own answer as JSON on stdout; a refusal prints `{"error": {code, message, ...}}` on stderr
+and exits 1, a usage mistake exits 2. It needs the rrotor's address (RROTOR_URL, or the one `glyphh login --url`
+keeps for this machine; there is no default) and an API key (GLYPHH_API_KEY, or the one `glyphh login` keeps).
 
-    glyphh login
+    glyphh login --url https://rrotor.example.com
     glyphh models
     glyphh create tickets --spec spec.json
     glyphh import tickets history.csv --mapping '{"Plan": "ticket.what.plan", "Result": "outcome"}'
@@ -82,17 +83,18 @@ def login(a: argparse.Namespace) -> None:
     if a.key_stdin:
         key = sys.stdin.readline().strip()
     else:
-        print("An API key from https://platform.glyphh.ai (API Keys), or from Claude's Glyphh connector.", file=sys.stderr)
+        print(f"An API key for your rrotor: {KEY_PREFIX} and then a runtime key of it, or its local token.", file=sys.stderr)
         key = getpass.getpass("API key: ").strip()
     if not key.startswith(KEY_PREFIX):
-        raise AdaError("E_INVALID", f"That is not an Ada Cloud API key: they start with {KEY_PREFIX}.")
-    used = Ada(key=key).usage()  # a key Ada refuses is never kept
-    path = save_key(key)
-    _out({"logged_in": True, "key": _shown(key), "plan": used.plan, "kept": str(path)})
+        raise AdaError("E_INVALID", f"That is not an API key: one starts with {KEY_PREFIX}, then a credential your rrotor takes.")
+    ada = Ada(url=a.url, key=key)  # no address given, set or kept: refused, saying how to give one
+    used = ada.usage()  # a key the rrotor refuses is never kept
+    path = save_key(key, url=ada.url)
+    _out({"logged_in": True, "key": _shown(key), "url": ada.url, "plan": used.plan, "kept": str(path)})
 
 
 def logout(_: argparse.Namespace) -> None:
-    _out({"logged_out": forget_key(), "note": "The key stays live until it is revoked on the API Keys page."})
+    _out({"logged_out": forget_key(), "note": "The key stays good on the rrotor until its credential is revoked there."})
 
 
 def whoami(_: argparse.Namespace) -> None:
@@ -100,7 +102,8 @@ def whoami(_: argparse.Namespace) -> None:
     key, source = (env, "GLYPHH_API_KEY") if env else (read_key(), str(credentials_path()))
     if not key:
         return _out({"logged_in": False})
-    _out({"logged_in": True, "key": _shown(key), "from": source, "plan": Ada(key=key).usage().plan})
+    ada = Ada(key=key)
+    _out({"logged_in": True, "key": _shown(key), "from": source, "url": ada.url, "plan": ada.usage().plan})
 
 
 def models(_: argparse.Namespace) -> None:
@@ -242,7 +245,7 @@ def releases(_: argparse.Namespace) -> None:
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(
         prog="glyphh",
-        description="Ada Cloud from a terminal: every answer is JSON on stdout. A JSON argument is the JSON, @file, or -.",
+        description="The Ada models of a rrotor you host, from a terminal: every answer is JSON on stdout. A JSON argument is the JSON, @file, or -. The rrotor's address is RROTOR_URL, or the one `glyphh login --url` kept; there is no default.",
     )
     top.add_argument("--version", action="version", version=f"glyphh {__version__}")
     sub = top.add_subparsers(dest="command", required=True, metavar="command")
@@ -263,14 +266,15 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--clearance", type=float, help="read with less clearance than the key's")
         return p
 
-    p = cmd("login", login, "Keep an API key for this machine (~/.glyphh/credentials.json), checked first", model_arg=False)
+    p = cmd("login", login, "Keep an API key and its rrotor's address for this machine (~/.glyphh/credentials.json), checked first", model_arg=False)
+    p.add_argument("--url", help="the rrotor's address (else RROTOR_URL, else the one kept before; there is no default)")
     p.add_argument("--key-stdin", action="store_true", help="read the key from stdin, not a prompt")
-    cmd("logout", logout, "Forget the kept API key (it stays live until revoked)", model_arg=False)
-    cmd("whoami", whoami, "Which key this machine uses, from where, and its org's plan", model_arg=False)
-    cmd("usage", usage, "What the org uses of Ada Cloud against its plan this month", model_arg=False)
-    cmd("releases", releases, "Every Ada version: status, dates, notes, the org's models on it", model_arg=False)
+    cmd("logout", logout, "Forget the kept API key and address (the key stays good on the rrotor)", model_arg=False)
+    cmd("whoami", whoami, "Which key and which rrotor this machine uses, and from where", model_arg=False)
+    cmd("usage", usage, "The rrotor's models, the precedents they hold and the reads this month", model_arg=False)
+    cmd("releases", releases, "Every Ada version the rrotor runs: status, dates, notes, the models on it", model_arg=False)
 
-    cmd("models", models, "The org's models", model_arg=False)
+    cmd("models", models, "The rrotor's models", model_arg=False)
     cmd("model", model, "One model: its active version, size, settings and Ada version")
     p = cmd("spec", spec, "A model's spec; with --set, a new version of it", quiet=True)
     p.add_argument("--set", type=_json, help="the new spec, as JSON (or @file, -)")
@@ -331,7 +335,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("versions", versions, "A model's versions, who made them, why, and the Ada each runs")
     p = cmd("activate", activate, "Make an earlier version live again")
     p.add_argument("version", type=int)
-    p = cmd("upgrade", upgrade, "Move a model to another Ada version (default: the latest stable)", quiet=True)
+    p = cmd("upgrade", upgrade, "Move a model to another Ada version (default: the latest stable; a rrotor runs one, its image's)", quiet=True)
     p.add_argument("--ada", help="the Ada version")
     p.add_argument("--note", help="why, kept with the version")
     p.add_argument("--backtest", help="the backtest job that argues for it")

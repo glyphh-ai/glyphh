@@ -2,6 +2,50 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 5.0.0 — 2026-12-06
+
+Breaking. Glyphh's hosted services were shut down, for good: `api.glyphh.ai`, Ada Cloud (`ada.glyphh.ai`), the
+platform (`platform.glyphh.ai`) and every Glyphh-hosted rrotor (`*.glyphh.app`). There is no Glyphh account, plan,
+connector or licence any more. What is left is rrotor, open source, which you host yourself and which is complete
+with no licence and calls nobody; this plugin is now Claude Code working with your own rrotor.
+
+**Removed**
+
+- **The Glyphh account**: device sign-in (`/glyphh signin`, `/glyphh signout`, the `glyphh_login` tool, the
+  `glyphh-sign-in` skill), the panel's Sign in, Account, Org, Plan and Billing sections, and the machine id sent to
+  Glyphh.
+- **The Glyphh connector**: `.mcp.json` and its `glyphh-cloud` server.
+- **The apps catalogue**: the panel's Apps section and `/glyphh apps`.
+- **Hosting and linking**: `/glyphh host ...`, the `glyphh_hosting` tool, the hosted plans, `/glyphh link`, and
+  `rrotor.sh link`.
+- **Your glyphh**: the `glyphh-memory` skill and the `hooks/glyphh_context.py` hooks (they read templates from the
+  connector). With the session-start hook gone, so is the local rrotor's auto update (`rrotor.sh auto-update`,
+  `auto`): update with `/glyphh update` or *"update rrotor"*.
+- **`GLYPHH_SERVER_URL` and `GLYPHH_RROTOR`**, and from the skills the licence, signing in through Glyphh,
+  Glyphh-managed connections and Ada versions, betas and upgrades.
+
+**Changed**
+
+- **No default address.** Nothing in the plugin holds a rrotor's address. It is `RROTOR_URL` in the environment,
+  else the file the installer wrote, `~/.glyphh/rrotor/url`; the token is `RROTOR_TOKEN`, else
+  `~/.glyphh/rrotor/token` (`GLYPHH_HOME` moves `~/.glyphh`). With no address set, `/glyphh` and the script say how
+  to set one and call nothing.
+- **`rrotor.sh install --port <port>`**: the port is yours to say, there is no default; without it a first install
+  refuses. It writes the address to `~/.glyphh/rrotor/url` (0600), prints `RROTOR_URL=<address>` and adds rrotor's
+  MCP server to Claude Code there. An install made by an older plugin keeps the port in its `install.env`: run
+  `install` once more to have the address written.
+- **A rrotor hosted elsewhere** (your own server or cloud): set `RROTOR_URL` and `RROTOR_TOKEN` (one of its runtime
+  keys); `rrotor.sh connect`, `status` and `deploy` work on it.
+- **`/glyphh`** is one small panel about your rrotor: the address and where it came from, whether it answers
+  (`GET /v1/health`) and its version, and "Update to 1.7.2" when it is older. Nothing is called at a session's start.
+- **`/glyphh publish <file>`** goes to the rrotor at that address; its reply says whether the app is served now or
+  waits for that rrotor's admin. The name it makes is rrotor's kind (underscores, not hyphens).
+- **`/glyphh update`** as before, without the link.
+- **The Ada skill and the glyphh command skill** are about the Ada models your rrotor keeps: the rrotor's own
+  `ada_*` tools, and the SDK and the `glyphh` command pointed at your rrotor.
+- **The publish skill** publishes to your own rrotor, reviewed by its admin.
+- **rrotor 1.7.2** is the pinned release.
+
 ## 4.3.1 — 2026-12-04
 
 A rrotor public or private.

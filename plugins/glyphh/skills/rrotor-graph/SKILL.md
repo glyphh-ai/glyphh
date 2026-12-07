@@ -1,6 +1,6 @@
 ---
 name: rrotor-graph
-description: Build data pipelines into rrotor's graph, its semantic layer (one knowledge graph of the organisation's data, with search), and build apps and answers on top of it. Use when the person wants to connect a data source to their rrotor (a CRM, a ticket system, a warehouse, files, any API), "build a pipeline", "load this into the graph", "make a knowledge graph" or "a semantic layer", to set a pipeline's API key or other secret, to search or explore what the graph holds, or to build a page, dashboard or answer from the organisation's data on rrotor, to keep rules in the graph and check a claim against them by proof (reason_check), or to see or pull what a pipeline wrote. Needs rrotor 0.4.0 or later, 0.11.0 for reason_check, writes traced to their program and the access plan, and 1.1.0 for a pipeline that reads a source through an MCP connection or runs on events (on, retry, hooks, calls) (the rrotor skill installs and updates it). Not for Ada models (the ada skill, or the rrotor skill for models on rrotor).
+description: Build data pipelines into rrotor's graph, its semantic layer (one knowledge graph of the organisation's data, with search), and build apps and answers on top of it. Use when the person wants to connect a data source to their rrotor (a CRM, a ticket system, a warehouse, files, any API), "build a pipeline", "load this into the graph", "make a knowledge graph" or "a semantic layer", to set a pipeline's API key or other secret, to search or explore what the graph holds, or to build a page, dashboard or answer from the organisation's data on rrotor, to keep rules in the graph and check a claim against them by proof (reason_check), or to see or pull what a pipeline wrote. Needs rrotor 0.4.0 or later, 0.11.0 for reason_check, writes traced to their program and the access plan, and 1.1.0 for a pipeline that reads a source through an MCP connection or runs on events (on, retry, hooks, calls) (the rrotor skill installs and updates it). Not for Ada models (the ada skill).
 ---
 
 # Pipelines and the graph
@@ -127,9 +127,8 @@ with `program_call` and read `graph_schema` again to see what it wrote, then lea
 
 **A source behind an MCP server** (rrotor 1.1.0): the pipeline names it in `connections` and reads it with
 `ctx.connection(name).call(tool, arguments)`, made by rrotor itself, so a scheduled run needs no agent CLI. The
-organisation's own server is `{"mcp": "https://...", "tools": [...]}` (free; its token, when it needs one, the secret
-`CONNECTION_<NAME>`, set through the form); a Glyphh-managed one is `{"app": "<app>", "tools": [...]}` and needs a
-licence. List only the tools the pipeline reads with (`connection_test` shows what the server offers), and say it in
+server is named `{"mcp": "https://...", "tools": [...]}` (its token, when it needs one, the secret
+`CONNECTION_<NAME>`, set through the form). List only the tools the pipeline reads with (`connection_test` shows what the server offers), and say it in
 the contract: `"consumes": ["connection:<name>"]` (the rrotor-programs skill).
 
 **Steps across programs** (rrotor 1.1.0): a pipeline that is several programs (a source, then a transform, then a

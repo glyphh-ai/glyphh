@@ -1,82 +1,42 @@
-// Through the engine: the /glyphh command and the panel on both surfaces,
-// the fake server answering $.http.fetch, files kept in memory.
+// Through the engine: the /glyphh command and its panel on both surfaces,
+// the fake rrotor answering $.http.fetch, files kept in memory.
 import type { CommandRunInput, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { HOME } from './fake-host'
-import { fakeServer } from './fake-server'
+import { ADDRESS, HOME, TOKEN_FILE, URL_FILE } from './fake-host'
+import { TOKEN, fakeRrotor } from './fake-rrotor'
 
 const SURFACES = ['terminal', 'desktop'] as const
+const HOW = /^No rrotor address is set\. Set RROTOR_URL to your rrotor's address/
 
-// rrotor's parts of the panel shown, as the plugin ships, unless a test switches them off (GLYPHH_RROTOR=0).
-function world(on: On, surface: 'terminal' | 'desktop', rrotor = true) {
-  const server = fakeServer()
+function world(on: On, surface: 'terminal' | 'desktop', env: Record<string, string> = {}, address = ADDRESS) {
+  const rrotor = fakeRrotor(address)
   const files = new Map<string, string>()
-  const opened: string[] = []
-  const shown: Record<string, string> = rrotor ? {} : { GLYPHH_RROTOR: '0' }
-  mock.env(on, surface === 'terminal' ? { HOME, TERM_PROGRAM: 'ghostty', ...shown } : { HOME, ...shown })
-  mock.store(on)
+  mock.env(on, surface === 'terminal' ? { HOME, TERM_PROGRAM: 'ghostty', ...env } : { HOME, ...env })
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
-  on('command.register', (_$, e) => ({ value: { command: e.name } }))
+  const commands: string[] = []
+  on('command.register', (_$, e) => (commands.push(e.name), { value: { command: e.name } }))
   const tools: string[] = []
   on('tool.register', (_$, e) => (tools.push(e.name), { value: { tool: `mcp__glyphh__${e.name}` } }))
-  on('ui.toast', () => ({ value: undefined }))
-  mock.clock(on, { now: Date.parse('2026-10-13T12:00:00Z') })
-  on('http.fetch', async (_$, e) => ({ value: await server.fetch(e.url, e.init) }))
+  on('http.fetch', async (_$, e) => ({ value: await rrotor.fetch(e.url, e.init) }))
   on('fs.read', (_$, e) => {
     const t = files.get(e.path)
     if (t === undefined) throw new Error('ENOENT')
     return { value: t }
   })
-  on('fs.write', (_$, e) => (files.set(e.path, e.text), { value: undefined }))
-  on('fs.exists', (_$, e) => ({ value: [...files.keys()].some(k => k === e.path || k.startsWith(`${e.path}/`)) }))
-  on('fs.list', (_$, e) => ({
-    value: [...files.keys()]
-      .filter(k => k.startsWith(`${e.path}/`))
-      .map(k => ({ name: k.slice(String(e.path).length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
-  }))
   const ran: string[][] = []
   on('process.run', (_$, e) => {
     ran.push([...e.argv])
-    if (e.argv[0] === '/bin/sh') files.set(String(e.argv[5]), String(e.init?.stdin))
-    if (String(e.argv[1]).endsWith('/skills/rrotor/scripts/rrotor.sh') && e.argv[2] === 'update') {
-      // The rrotor skill's script: the pinned release pulled and run, the link kept.
-      const from = server.s.rrotor.version
-      server.s.rrotor.version = '1.1.1'
-      const out = JSON.stringify({ ok: true, from, to: '1.1.1', link: server.s.rrotor.link })
-      return { value: { exitCode: 0, stdout: `${out}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
-    }
-    return { value: { exitCode: 0, stdout: 'testmac', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    // The rrotor skill's script: the pinned release pulled and run on the same volume.
+    const from = rrotor.s.version
+    rrotor.s.version = '1.7.2'
+    const out = `RROTOR_URL=${address}\n${JSON.stringify({ ok: true, from, to: '1.7.2' })}\n`
+    return { value: { exitCode: 0, stdout: out, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('session.surface', () => ({ value: surface }))
-  on('mcp.call', (_$, e) => (opened.push(String(e.args?.url)), { value: { content: [], isError: false } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  return { server, files, opened, ran, tools }
+  return { rrotor, s: rrotor.s, files, ran, commands, tools }
 }
-
-test("Claude's glyphh_hosting tool: registered with rrotor shown, answering the hosted rrotor as JSON", async ($, on) => {
-  const w = world(on, 'desktop')
-  w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-  w.server.s.hosting = true
-  w.server.s.billingStatus = 'active'
-  await $.session.start({ cwd: '/proj', surface: 'desktop', isInteractive: true })
-  expect(w.tools).toEqual(['glyphh_login', 'glyphh_hosting'])
-  const call = async (input: Record<string, unknown>) =>
-    JSON.parse(String(((await $.tool.call({ tool: 'mcp__glyphh__glyphh_hosting', input } as never)) as { result: unknown }).result))
-  expect(await call({ action: 'show' })).toMatchObject({ state: 'none', isError: false })
-  expect(await call({ action: 'create', slug: 'acme', size: 'micro' })).toMatchObject({ state: 'agreement_needed' })
-  expect(await call({ action: 'create', slug: 'acme', size: 'micro', agreed: true })).toMatchObject({ state: 'created', rrotor: { address: 'https://acme.glyphh.app' } })
-  expect(w.ran).toContainEqual(['claude', 'mcp', 'add', '--transport', 'http', '--scope', 'user', 'rrotor-acme', 'https://acme.glyphh.app/mcp'])
-})
-
-test('rrotor switched off: no glyphh_hosting tool, and /glyphh host answers the usage', async ($, on) => {
-  const w = world(on, 'terminal', false)
-  w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  expect(w.tools).toEqual(['glyphh_login'])
-  const r = (await $.command.run({ command: 'glyphh', args: 'host show' } as unknown as CommandRunInput)) as { text: string }
-  expect(r.text).toStartWith('Usage: /glyphh [login | logout | account | org | plan | billing]')
-})
 
 const pane = (surface: (typeof SURFACES)[number]) => ({
   plugin: 'glyphh',
@@ -87,216 +47,87 @@ const pane = (surface: (typeof SURFACES)[number]) => ({
   viewport: { columns: 100, rows: 30 },
 })
 
-for (const surface of SURFACES) {
-  test(`${surface}: signed out, every section is the sign-in; pressing it shows the code`, async ($, on) => {
-    const w = world(on, surface)
-    const ui = await $.ui.mount(pane(surface))
-    expect(await ui.find({ type: 'Button', key: 'signin' })).toBeDefined()
-    await ui.press({ key: 'sec-plan' })
-    expect(await ui.find({ type: 'Button', key: 'signin' })).toBeDefined()
+const run = async ($: { command: { run(input: CommandRunInput): Promise<unknown> } }, args: string) =>
+  (await $.command.run({ command: 'glyphh', args } as unknown as CommandRunInput)) as { text: string }
 
-    await ui.press({ key: 'signin' })
-    expect(await ui.find({ type: 'Text', text: 'ABCD-EFGH' })).toBeDefined()
-    expect(await ui.find({ type: 'Link' })).toBeDefined()
-    expect(w.opened).toEqual(surface === 'desktop' ? ['https://glyphh.test/v1/device?code=ABCD-EFGH'] : [])
-    await ui.press({ key: 'signin-cancel' })
-    expect(await ui.find({ type: 'Button', key: 'signin' })).toBeDefined()
-  })
-}
-
-test('/glyphh signin prints the code and link; signed in, the panel shows the account', async ($, on) => {
-  const w = world(on, 'terminal')
-  const run = async (args: string) =>
-    (await $.command.run({ command: 'glyphh', args } as unknown as CommandRunInput)) as { text: string }
-  expect((await run('nonsense')).text).toStartWith('Usage: /glyphh')
-  // Signed out, plain /glyphh goes straight to sign-in: the code and link in the panel and the reply.
-  expect((await run('')).text).toBe(
-    'Enter code ABCD-EFGH at https://glyphh.test/v1/device?code=ABCD-EFGH. Waiting for approval…\n' +
-      'Or ask Claude: "sign in to Glyphh".',
-  )
-  expect((await run('signin')).text).toBe('Enter code ABCD-EFGH at https://glyphh.test/v1/device?code=ABCD-EFGH. Waiting for approval…')
-
-  // Approved elsewhere: install.json appears; a new session start reads it.
-  w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
-  const ui = await $.ui.mount(pane('terminal'))
-  await ui.press({ key: 'sec-account' })
-  expect(await ui.find({ type: 'Input', key: 'me-name' })).toBeDefined()
-  expect(await ui.find({ type: 'Button', key: 'inst-revoke-i2' })).toBeDefined()
-  expect(await ui.find({ type: 'Button', key: 'idp-add-github' })).toBeDefined()
-  expect(await ui.find({ type: 'Button', key: 'idp-add-google' })).toBeUndefined()
-  expect(await ui.find({ type: 'Button', key: 'idp-remove-google' })).toBeUndefined() // the only one
-  await ui.press({ key: 'idp-add-github' })
-  expect(await ui.find({ type: 'Text', text: /Finish in the browser, then press Refresh/ })).toBeDefined()
-  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://accounts.github.test/auth?link=1')
-  await ui.input({ key: 'me-name', text: 'Christopher' })
-  expect(w.server.s.name).toBe('Christopher')
-})
-
-// rrotor switched off (hooks/glyphh/shelved.ts): with GLYPHH_RROTOR=0 the panel is the account's and Ada's alone, and
-// /glyphh publish, link and apps are not commands.
-for (const surface of SURFACES) {
-  test(`${surface}: rrotor switched off: no Apps tab, no rrotor row, and publish, link and apps answer the usage`, async ($, on) => {
-    const w = world(on, surface, false)
-    w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-    w.files.set(`${HOME}/.glyphh/rrotor/token`, 'rt-local-1\n')
-    await $.session.start({ cwd: '/proj', surface, isInteractive: true })
-    const ui = await $.ui.mount(pane(surface))
-    await ui.press({ key: 'sec-account' })
-    expect(await ui.find({ type: 'Input', key: 'me-name' })).toBeDefined()
-    expect(await ui.find({ key: 'sec-plan' })).toBeDefined()
-    expect(await ui.find({ key: 'sec-apps' })).toBeUndefined()
-    expect(await ui.find({ type: 'Button', key: 'rrotor-link' })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /rrotor/ })).toBeUndefined()
-    const run = async (args: string) =>
-      (await $.command.run({ command: 'glyphh', args } as unknown as CommandRunInput)) as { text: string }
-    for (const args of ['publish page.html', 'link', 'apps']) {
-      expect((await run(args)).text).toBe('Usage: /glyphh [login | logout | account | org | plan | billing]')
-    }
-    expect(w.server.s.tokens).toEqual([])
-    expect(w.server.s.calls.some(c => c.path.startsWith('/v1/apps') || c.path === '/v1/runtime/local')).toBe(false)
-  })
-}
-
-test('/glyphh after another session signed in (install.json written mid-session) says who is signed in', async ($, on) => {
-  const w = world(on, 'desktop')
+test('session start: /glyphh is registered, no tool is, and nothing is called', async ($, on) => {
+  const w = world(on, 'desktop', { RROTOR_URL: ADDRESS, RROTOR_TOKEN: TOKEN })
   await $.session.start({ cwd: '/proj', surface: 'desktop', isInteractive: true })
-  w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-  const r = (await $.command.run({ command: 'glyphh', args: '' } as unknown as CommandRunInput)) as { text: string }
-  expect(r.text).toStartWith('Glyphh: signed in as chris@example.com')
-  expect(w.server.s.calls.some(c => c.path === '/v1/device/code')).toBe(false)
+  expect(w.commands).toEqual(['glyphh'])
+  expect(w.tools).toEqual([])
+  expect(w.s.calls).toEqual([])
+  expect(w.ran).toEqual([])
 })
 
 for (const surface of SURFACES) {
-  test(`${surface}: Apps lists the published ones as cards with a type chip and Open; the type filter cycles; a reviewer sees the drafts and acts; search narrows`, async ($, on) => {
+  test(`${surface}: no address set: /glyphh and the panel say how to set it, and nothing is called`, async ($, on) => {
     const w = world(on, surface)
-    w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-    await $.session.start({ cwd: '/proj', surface, isInteractive: true })
+    w.files.set(TOKEN_FILE, TOKEN)
     const ui = await $.ui.mount(pane(surface))
-    await ui.press({ key: 'sec-apps' })
-    expect(await ui.find({ type: 'Text', text: 'App 1' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Page' })).toBeDefined() // the type chip
-    expect(await ui.find({ type: 'Text', text: 'Dashboard' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /acme-prod · v1/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /Everyone · Published by Chris · 2026-11-01/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /sre · Published by Chris/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: '1–3 of 3' })).toBeDefined()
-    expect(await ui.find({ type: 'Button', key: 'app-next' })).toBeUndefined()
-    await ui.press({ key: 'app-open-a1' })
-    expect(w.opened).toEqual(surface === 'desktop' ? ['https://rrotor.acme.test/apps/app-1/'] : [])
-    expect(await ui.find({ type: 'Button', key: 'app-retire-a1' })).toBeDefined()
-    expect(await ui.find({ type: 'Button', key: 'app-approve-a1' })).toBeUndefined()
-
-    // The type filter: one button, cycling.
-    expect((await ui.find({ type: 'Button', key: 'app-type' }))?.props.label).toBe('All types')
-    await ui.press({ key: 'app-type' })
-    expect((await ui.find({ type: 'Button', key: 'app-type' }))?.props.label).toBe('Pages')
-    expect(await ui.find({ type: 'Text', text: 'App 1' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'App 2' })).toBeUndefined()
-    for (const label of ['Dashboards', 'Docs', 'Diagrams', 'Decks', 'Designs']) {
-      await ui.press({ key: 'app-type' })
-      expect((await ui.find({ type: 'Button', key: 'app-type' }))?.props.label).toBe(label)
-    }
-    expect(await ui.find({ type: 'Text', text: 'No designs here.' })).toBeDefined()
-    await ui.press({ key: 'app-type' })
-    expect((await ui.find({ type: 'Button', key: 'app-type' }))?.props.label).toBe('All types')
-    expect(await ui.find({ type: 'Text', text: 'App 2' })).toBeDefined()
-
-    await ui.press({ key: 'app-view-draft' })
-    expect(await ui.find({ type: 'Text', text: 'App 4' })).toBeDefined()
-    await ui.press({ key: 'app-reject-a4' })
-    expect(await ui.find({ type: 'Input', key: 'app-reason-a4' })).toBeDefined()
-    await ui.input({ key: 'app-reason-a4', text: 'Numbers are wrong.' })
-    expect(w.server.s.apps.find(a => a.id === 'a4')?.reason).toBe('Numbers are wrong.')
-    expect(await ui.find({ type: 'Text', text: 'Rejected, with the reason.' })).toBeDefined()
-    await ui.press({ key: 'app-view-rejected' })
-    expect(await ui.find({ type: 'Text', text: /Rejected: Numbers are wrong\./ })).toBeDefined()
-    await ui.press({ key: 'app-approve-a5' })
-    expect(w.server.s.apps.find(a => a.id === 'a5')?.state).toBe('approved')
-
-    await ui.press({ key: 'app-view-approved' })
-    await ui.input({ key: 'app-search', text: 'app-5' })
-    expect(await ui.find({ type: 'Text', text: 'App 5' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'App 1' })).toBeUndefined()
-    await ui.input({ key: 'app-search', text: 'zzz' })
-    expect(await ui.find({ type: 'Text', text: 'Nothing matches "zzz".' })).toBeDefined()
-
-    w.server.s.reviewer = false
-    await ui.press({ key: 'sec-apps' })
-    expect(await ui.find({ type: 'Button', key: 'app-view-draft' })).toBeUndefined()
-    expect(await ui.find({ type: 'Button', key: 'app-retire-a2' })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /Not looked at yet/ })).toBeDefined()
+    expect((await run($, '')).text).toMatch(HOW)
+    expect(await ui.find({ type: 'Text', text: HOW })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Address' })).toBeUndefined()
+    await ui.press({ key: 'rrotor-refresh' })
+    expect(await ui.find({ type: 'Text', text: HOW })).toBeDefined()
+    expect((await run($, 'update')).text).toMatch(HOW)
+    expect((await run($, 'publish /tmp/board.html')).text).toMatch(HOW)
+    expect(w.s.calls).toEqual([])
+    expect(w.ran).toEqual([])
   })
 
-  test(`${surface}: Account shows this machine's rrotor and links it to Glyphh`, async ($, on) => {
-    const w = world(on, surface)
-    w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-    await $.session.start({ cwd: '/proj', surface, isInteractive: true })
+  test(`${surface}: the address from RROTOR_URL: the panel shows it, where it came from, that it answers, and its version`, async ($, on) => {
+    const at = 'https://rrotor.example.test'
+    const w = world(on, surface, { RROTOR_URL: at, RROTOR_TOKEN: TOKEN }, at)
+    w.s.version = '1.7.2'
+    expect((await run($, '')).text).toBe(`rrotor 1.7.2 at ${at} (RROTOR_URL).`)
     const ui = await $.ui.mount(pane(surface))
-    await ui.press({ key: 'sec-account' })
-    expect(await ui.find({ type: 'Text', text: 'No rrotor on this machine: ask Claude to "install rrotor".' })).toBeDefined()
-    expect(await ui.find({ type: 'Button', key: 'rrotor-link' })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: at })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'RROTOR_URL' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Answering · rrotor 1.7.2' })).toBeDefined()
+    expect(await ui.find({ type: 'Button', key: 'rrotor-update' })).toBeUndefined()
+    expect(w.s.calls.map(c => c.url)).toEqual([`${at}/v1/health`])
 
-    w.files.set(`${HOME}/.glyphh/rrotor/token`, 'rt-local-1\n')
-    await ui.press({ key: 'sec-account' })
-    expect(await ui.find({ type: 'Text', text: 'Not linked (rrotor 0.2.0)' })).toBeDefined()
-    expect((await ui.find({ type: 'Button', key: 'rrotor-link' }))?.props.label).toBe('link')
-    await ui.press({ key: 'rrotor-link' })
-    expect(await ui.find({ type: 'Text', text: /Linked to Glyphh as rt-local-1/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Linked as rt-local-1 (rrotor 0.2.0)' })).toBeDefined()
-    expect((await ui.find({ type: 'Button', key: 'rrotor-link' }))?.props.label).toBe('link again')
-    expect(w.server.s.tokens).toEqual([{ runtime_id: 'rt-local-1', token: 'rtok-1' }])
+    w.s.down = true
+    await ui.press({ key: 'rrotor-refresh' })
+    expect(await ui.find({ type: 'Text', text: 'Not answering' })).toBeDefined()
+    expect(w.s.strays).toEqual([])
+  })
 
-    // 0.2.0 is behind the release this plugin pins: the row says so and offers update, which runs the skill's script.
-    expect(await ui.find({ type: 'Text', text: 'Update to 1.1.1' })).toBeDefined()
-    expect((await ui.find({ type: 'Button', key: 'rrotor-update' }))?.props.label).toBe('update')
+  test(`${surface}: the address from the installer's file; an older rrotor says "Update to 1.7.2" and update runs the skill's script`, async ($, on) => {
+    const w = world(on, surface)
+    w.files.set(URL_FILE, `${ADDRESS}\n`)
+    w.files.set(TOKEN_FILE, `${TOKEN}\n`)
+    expect((await run($, '')).text).toBe(`rrotor 1.5.0 at ${ADDRESS} (${URL_FILE}). Update to 1.7.2: /glyphh update`)
+    const ui = await $.ui.mount(pane(surface))
+    expect(await ui.find({ type: 'Text', text: ADDRESS })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: URL_FILE })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Update to 1.7.2' })).toBeDefined()
     await ui.press({ key: 'rrotor-update' })
-    expect(w.ran.some(argv => argv[0] === 'sh' && String(argv[1]).endsWith('/skills/rrotor/scripts/rrotor.sh') && argv[2] === 'update')).toBe(true)
-    expect(await ui.find({ type: 'Text', text: 'rrotor updated from 0.2.0 to 1.1.1. Claude Code loads its tools again at /mcp or its next start.' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Linked as rt-local-1 (rrotor 1.1.1)' })).toBeDefined()
+    expect(w.ran).toHaveLength(1)
+    expect(w.ran[0]?.[0]).toBe('sh')
+    expect(String(w.ran[0]?.[1])).toEndWith('/skills/rrotor/scripts/rrotor.sh')
+    expect(w.ran[0]?.[2]).toBe('update')
+    expect(await ui.find({ type: 'Text', text: 'rrotor updated from 1.5.0 to 1.7.2. Claude Code loads its tools again at /mcp or its next start.' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Answering · rrotor 1.7.2' })).toBeDefined()
     expect(await ui.find({ type: 'Button', key: 'rrotor-update' })).toBeUndefined()
 
-    // /glyphh update, the command the platform's Runtimes page gives: the same script, answered in a line.
-    const updated = (await $.command.run({ command: 'glyphh', args: 'update' } as unknown as CommandRunInput)) as { text: string }
-    expect(updated.text).toBe('rrotor updated from 1.1.1 to 1.1.1. Claude Code loads its tools again at /mcp or its next start.')
-    expect(w.ran.filter(argv => argv[2] === 'update')).toHaveLength(2)
+    // /glyphh update: the same script, answered in a line.
+    expect((await run($, 'update')).text).toBe('rrotor updated from 1.7.2 to 1.7.2. Claude Code loads its tools again at /mcp or its next start.')
+    expect(w.ran).toHaveLength(2)
   })
 
-  test(`${surface}: Plan shows the cloud use and the plans' caps; Billing offers checkout, Talk to us and no seats`, async ($, on) => {
+  test(`${surface}: /glyphh publish sends the file to the rrotor at its address, and the panel keeps the reply`, async ($, on) => {
     const w = world(on, surface)
-    w.files.set(`${HOME}/.glyphh/install.json`, JSON.stringify({ install_id: 'i1', token: w.server.TOKEN }))
-    await $.session.start({ cwd: '/proj', surface, isInteractive: true })
+    w.files.set(URL_FILE, ADDRESS)
+    w.files.set(TOKEN_FILE, TOKEN)
+    w.files.set('/tmp/board.html', '<title>Deploy board</title>')
+    const said = `Published Deploy board (page) as deploy_board v1 to your rrotor at ${ADDRESS}. It is served now. Open: ${ADDRESS}/apps/deploy_board/`
+    expect((await run($, 'publish /tmp/board.html')).text).toBe(said)
+    expect(w.s.calls.map(c => `${c.method} ${c.url}`)).toEqual([`POST ${ADDRESS}/v1/apps`])
+    expect(w.s.published).toHaveLength(1)
     const ui = await $.ui.mount(pane(surface))
-    await ui.press({ key: 'sec-plan' })
-    expect(await ui.find({ type: 'Text', text: /Precedents: 432 of 1,000, in 2 models/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /Reads 2026-10: 1,234 of 5,000/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /start again 2026-11-01/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Team' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^\$299\/month · 1,000,000 precedents · 5,000,000 reads a month · then \$1 per 10,000$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Enterprise' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^By contract/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /seat/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /[Ll]icen[cs]e|machine|runtime|[Hh]osting|self-hosted/ })).toBeUndefined()
-
-    await ui.press({ key: 'sec-billing' })
-    expect((await ui.find({ type: 'Button', key: 'bill-plan-Pro' }))?.props.label).toBe('checkout')
-    expect((await ui.find({ type: 'Button', key: 'bill-plan-Enterprise' }))?.props.label).toBe('Talk to us')
-    expect(await ui.find({ type: 'Button', key: 'bill-plan-Free' })).toBeUndefined() // the plan it is on
-    expect(await ui.find({ type: 'Input', key: 'bill-seats' })).toBeUndefined()
-    await ui.press({ key: 'bill-plan-Pro' })
-    expect(w.server.s.calls.at(-1)).toMatchObject({ path: '/v1/billing/checkout', body: { plan: 'Pro' } })
-
-    w.server.s.billingStatus = 'active'
-    w.server.s.plan = 'Pro'
-    await ui.press({ key: 'sec-billing' })
-    expect((await ui.find({ type: 'Button', key: 'bill-plan-Team' }))?.props.label).toBe('switch')
-    expect((await ui.find({ type: 'Button', key: 'bill-plan-Free' }))?.props.label).toBe('switch')
-    expect(await ui.find({ type: 'Button', key: 'bill-plan-Pro' })).toBeUndefined()
-
-    w.server.s.plan = 'Enterprise'
-    await ui.press({ key: 'sec-billing' })
-    expect(await ui.find({ type: 'Text', text: /set in your contract/ })).toBeDefined()
-    expect(await ui.find({ type: 'Button', key: 'bill-talk' })).toBeDefined()
-    expect(await ui.find({ type: 'Button', key: 'bill-plan-Team' })).toBeUndefined()
-    expect(await ui.find({ type: 'Button', key: 'bill-portal' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: said })).toBeDefined()
+    expect((await run($, 'nonsense')).text).toBe('Usage: /glyphh [publish <file> | update]')
   })
 }
