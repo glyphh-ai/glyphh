@@ -1,18 +1,20 @@
 /**
- * @glyphh-ai/glyphh — Ada Cloud, for one API key. Every call is one request to Ada's API at https://ada.glyphh.ai
- * (a job-backed call: one request, then its job's progress), with the key as the bearer.
+ * @glyphh-ai/glyphh — two clients for a rrotor you host yourself (github.com/glyphh-ai/rrotor). `Ada`: the Ada models
+ * your rrotor keeps. Every call is one request to its API (a job-backed call: one request, then its job's progress),
+ * with a key as the bearer. The address is yours to give, `url` or RROTOR_URL: there is no default.
  *
- *     const ada = new Ada();                                 // GLYPHH_API_KEY from the environment
+ *     const ada = new Ada();                                 // RROTOR_URL and GLYPHH_API_KEY from the environment
  *     const d = await ada.decide("tickets", { ticket: { ... } });
  *     if (d.ask) await sendToAPerson(d);                     // d.outcome is the best guess, for them to see
  *     else act(d.outcome);
  *
- * And `Runtime` (at the end of this file): a client for your local rrotor, the runtime you install that hosts your
- * programs and CLIs. It is not Ada Cloud and shares only the wire's helpers with it.
+ * And `Runtime` (at the end of this file): a client for the rrotor's own API, the programs and CLIs it hosts. It
+ * shares the wire's helpers with `Ada`, and `Runtime.ada` is the `Ada` client of the same rrotor.
  */
 
-/** Where Ada answers. GLYPHH_ADA_URL (or 3.0's GLYPHH_RUNTIME_URL) moves it, e.g. to a local server under test. */
-export const DEFAULT_URL = "https://ada.glyphh.ai";
+/** The environment's names for a rrotor's address, in the order read. `Runtime` reads RROTOR_URL alone. */
+const ADA_URLS: readonly string[] = ["RROTOR_URL", "GLYPHH_ADA_URL", "GLYPHH_RUNTIME_URL"];
+const RROTOR_URLS: readonly string[] = ["RROTOR_URL"];
 /**
  * The contract (contract/contract.json) this SDK speaks. A server that speaks a newer one (its Glyphh-Contract header,
  * or /v1/ada's `contract`) is refused with ClientTooOldError, asking for the SDK to be upgraded.
@@ -50,7 +52,7 @@ const MIN_SEQ = "rrotor-min-seq";
 export type Status = "done" | "needs_input" | "needs_approval" | "failed" | "expired" | "cancelled";
 export type Data = Record<string, unknown>;
 
-/** What a run answered (`POST /v1/runs`, SDK 3.0's call shape). Ada Cloud answers every run at once, `done`. */
+/** What a run answered (`POST /v1/runs`, SDK 3.0's call shape). A rrotor answers a model's run at once, `done`. */
 export interface Result<T = unknown> {
   run_id: string;
   model: string;
@@ -61,7 +63,7 @@ export interface Result<T = unknown> {
   step: string | null;
   prompt: string | null;
   seconds: number;
-  /** A self-hosted runtime's: done but indexed nothing. The cloud refuses with `LimitError` instead. */
+  /** Done but indexed nothing (a 3.0 runtime's answer; a rrotor does not send it). */
   limit_exceeded: boolean;
 }
 
@@ -212,9 +214,9 @@ export interface Change {
 }
 
 /**
- * `GET /v1/usage`: what the org uses of Ada Cloud against its plan, in the calendar `month` counted (YYYY-MM, UTC),
- * which starts again on `resets_at` (YYYY-MM-DD): its live `models`, the `precedents` they hold, its `requests`, and
- * the calls a second the plan allows. A null `max` (or `requests_per_second`) is by contract: no cap.
+ * `GET /v1/usage`: what the rrotor's Ada holds and has answered in the calendar `month` counted (YYYY-MM, UTC), which
+ * starts again on `resets_at` (YYYY-MM-DD): its `models`, the `precedents` they hold and its `requests`. A rrotor has
+ * no plans and caps nothing: `plan` is `rrotor`, and every `max` and `requests_per_second` null (by contract: no cap).
  */
 export interface Usage {
   plan: string;
@@ -223,13 +225,12 @@ export interface Usage {
   models: number;
   precedents: { used: number; max: number | null };
   /**
-   * Reads this month (decide, query, probabilities, facts; a decide of several outputs once per output). `overage`:
-   * past the month they go on, metered (Basic, Pro, Team), `over` of them so far; else (Free) they are refused, LimitError
-   * `requests`, until `resets_at`.
+   * Reads this month (decide, query, probabilities, facts; a decide of several outputs once per output). `over` and
+   * `overage` are the contract's fields for a capped month; a rrotor caps none.
    */
   requests: { used: number; max: number | null; over: number; overage: boolean };
   requests_per_second: number | null;
-  /** The org's Ada versions (contract 5), each with the org's models on it, and the latest stable. */
+  /** The Ada versions (contract 5), each with how many models run it, and the latest stable. */
   ada?: AdaVersions;
 }
 
@@ -298,7 +299,7 @@ export interface AdaVersion {
   aliases: string[];
   summary: string;
   notes: string;
-  /** How many of the org's models run it. */
+  /** How many of the models run it. */
   models: number;
 }
 
@@ -335,14 +336,14 @@ export type Transport = (
 export type Progress = (job: Job) => void;
 
 export interface AdaOptions {
-  /** Ada's address; else GLYPHH_ADA_URL, GLYPHH_RUNTIME_URL, or https://ada.glyphh.ai. */
+  /** Your rrotor's address; else RROTOR_URL, GLYPHH_ADA_URL or GLYPHH_RUNTIME_URL. No default: ConfigError. */
   url?: string;
-  /** An API key; else GLYPHH_API_KEY (or 3.0's GLYPHH_RUNTIME_KEY). */
+  /** One of your rrotor's runtime keys (or a local one's token); else GLYPHH_API_KEY (or 3.0's GLYPHH_RUNTIME_KEY). */
   key?: string;
   transport?: Transport;
   /** Seconds a call keeps retrying what is safe to send again; 0: never. Default 30. */
   retryDeadline?: number;
-  /** A self-hosted cluster's read-your-writes (Rrotor-Min-Seq); nothing to the cloud. Default true. */
+  /** A cluster's read-your-writes (Rrotor-Min-Seq); nothing to a standalone rrotor. Default true. */
   readYourWrites?: boolean;
   /**
    * Told when a model runs a deprecated Ada version, or was just moved off a retired one: once per client and notice.
@@ -385,18 +386,25 @@ export class AdaError extends Error {
   }
 }
 
-/** E_AUTH (401): no key, or not a live API key. */
+/** E_AUTH (401): no key, or not one the rrotor takes. */
 export class AuthError extends AdaError {
   override name = "AuthError";
+}
+/**
+ * E_CONFIG: the client was not told what it needs, thrown when it is made and before anything is sent. A rrotor's
+ * address has no default: give `url`, or set RROTOR_URL (for `Ada`, GLYPHH_ADA_URL or GLYPHH_RUNTIME_URL too). The
+ * message says how.
+ */
+export class ConfigError extends AdaError {
+  override name = "ConfigError";
 }
 const str = (value: unknown) => (typeof value === "string" ? value : undefined);
 const num = (value: unknown) => (typeof value === "number" ? value : undefined);
 
 /**
- * E_LIMIT (403): the plan's limit is reached. `reason` names it: `requests` (the month's reads are used on a plan that
- * is not metered, Free: `plan`, the plan to `upgrade` to, null when only a contract reads more, and `resetsAt`,
- * YYYY-MM-DD, when they start again), `precedents` (a write past the plan's precedents: `detail.adding`), or `cases`
- * (413, recordMany past 1,000). `used` and `max` say where the org stands.
+ * E_LIMIT (403; 413 for `cases`, recordMany past 1,000): a limit the server keeps is reached. `reason` names it, and
+ * `used` and `max` say where it stands. `plan`, `upgrade` and `resetsAt` read the contract's plan fields, which a
+ * rrotor, having no plans, does not send.
  */
 export class LimitError extends AdaError {
   override name = "LimitError";
@@ -412,7 +420,7 @@ export class LimitError extends AdaError {
   get plan(): string | undefined {
     return str(this.detail.plan);
   }
-  /** The self-serve plan that reads more (Billing on the platform, or the connector's upgrade tool); null: talk to sales. */
+  /** The contract's `upgrade` field; a rrotor does not send it. */
   get upgrade(): string | null | undefined {
     return this.detail.upgrade === null ? null : str(this.detail.upgrade);
   }
@@ -422,9 +430,9 @@ export class LimitError extends AdaError {
   }
 }
 /**
- * E_RATE (429): more calls a second than the plan allows (Free 5, Pro 50, Team 200), the org's together. The client
- * waits `retryAfter` seconds (the Retry-After header, else the body's `retry_after`) and asks again while its deadline
- * allows; thrown after that. `max` is the plan's calls a second.
+ * E_RATE (429): more calls a second than the rrotor allows. The client waits `retryAfter` seconds (the Retry-After
+ * header, else the body's `retry_after`) and asks again while its deadline allows; thrown after that. `max` is the
+ * calls a second allowed.
  */
 export class RateError extends AdaError {
   override name = "RateError";
@@ -460,7 +468,7 @@ export class VersionMissingError extends AdaError {
 export class SpecError extends AdaError {
   override name = "SpecError";
 }
-/** E_SPEC_LIMIT: past a cloud bound on a spec (`detail.limit`, `detail.max`). */
+/** E_SPEC_LIMIT: past the server's bound on a spec (`detail.limit`, `detail.max`). */
 export class SpecLimitError extends SpecError {
   override name = "SpecLimitError";
 }
@@ -643,7 +651,7 @@ export function tooOld(contract: unknown): ClientTooOldError | undefined {
   if (typeof n !== "number" || !Number.isInteger(n) || n <= SUPPORTED_CONTRACT) return undefined;
   return new ClientTooOldError(
     "E_CLIENT_TOO_OLD",
-    `Ada Cloud speaks contract ${n}; this @glyphh-ai/glyphh speaks contract ${SUPPORTED_CONTRACT}. Upgrade it: npm install @glyphh-ai/glyphh@latest.`,
+    `This rrotor speaks contract ${n}; this @glyphh-ai/glyphh speaks contract ${SUPPORTED_CONTRACT}. Upgrade it: npm install @glyphh-ai/glyphh@latest.`,
     0,
     { contract: n, supported: SUPPORTED_CONTRACT },
   );
@@ -768,6 +776,20 @@ function env(name: string): string | undefined {
   return value === "" ? undefined : value;
 }
 
+/** A client's address: the option, else the first of the environment's names that is set; none: ConfigError. */
+function address(client: string, url: string | undefined, names: readonly string[]): string {
+  const given = [url, ...names.map(env)].find((value) => typeof value === "string" && value.trim() !== "");
+  if (given === undefined) {
+    throw new ConfigError(
+      "E_CONFIG",
+      `No address for your rrotor: pass it, new ${client}({ url: "https://rrotor.example.com" }), or set RROTOR_URL` +
+        (names.length > 1 ? ` (${names.filter((name) => name !== "RROTOR_URL").join(" and ")} are read too). ` : ". ") +
+        "There is no default address: a rrotor is one you host yourself (github.com/glyphh-ai/rrotor).",
+    );
+  }
+  return given.trim().replace(/\/+$/, "");
+}
+
 const fetchTransport: Transport = async (method, url, headers, body) => {
   const res = await fetch(url, body === undefined ? { method, headers } : { method, headers, body: body as BodyInit });
   const answered: Record<string, string> = {};
@@ -793,7 +815,7 @@ const FS = "node:fs/promises";
 const files = async (): Promise<Files> => (await import(FS)) as Files;
 
 /**
- * Ada Cloud, for one API key. Calls safe to send again (reads, and writes, which carry an Idempotency-Key) are retried
+ * The Ada models of the rrotor at `url`, for one key. Calls safe to send again (reads, and writes, which carry an Idempotency-Key) are retried
  * while Ada is unreachable for a moment, with backoff (Retry-After honoured), for up to `retryDeadline` seconds.
  */
 export class Ada {
@@ -810,12 +832,12 @@ export class Ada {
   readonly ada: AdaReleases;
 
   constructor(options: AdaOptions = {}) {
-    this.url = (options.url ?? env("GLYPHH_ADA_URL") ?? env("GLYPHH_RUNTIME_URL") ?? DEFAULT_URL).replace(/\/+$/, "");
+    this.url = address("Ada", options.url, ADA_URLS);
     this.#key = options.key ?? env("GLYPHH_API_KEY") ?? env("GLYPHH_RUNTIME_KEY") ?? "";
     if (!this.#key) {
-      throw new AdaError(
+      throw new ConfigError(
         "E_CONFIG",
-        "An API key is needed: set GLYPHH_API_KEY (make one on the platform's API Keys page, or ask Claude through the Glyphh connector).",
+        "A key is needed: pass `key`, or set GLYPHH_API_KEY, to one of your rrotor's runtime keys (a local rrotor: its local token), with or without glyphh_ak_ in front.",
       );
     }
     this.#send = options.transport ?? fetchTransport;
@@ -826,7 +848,7 @@ export class Ada {
     this.ada = new AdaReleases(this);
   }
 
-  /** A self-hosted cluster's highest `Rrotor-Cluster-Seq` answered (0: none; always 0 against the cloud). */
+  /** A cluster's highest `Rrotor-Cluster-Seq` answered (0: none, or a standalone rrotor). */
   get clusterSeq(): number {
     return this.#seq;
   }
@@ -852,7 +874,7 @@ export class Ada {
     }
   }
 
-  /** A write to the cloud: it carries an Idempotency-Key (the caller's, or a new one), so it is made once. */
+  /** A write: it carries an Idempotency-Key (the caller's, or a new one), so it is made once. */
   write<T = unknown>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
     return this.call<T>(method, path, body, false, idempotencyKey ?? newKey());
   }
@@ -910,7 +932,7 @@ export class Ada {
 
   // models
 
-  /** The org's models: each one's name, active version, how many precedents it holds and its `ada`. */
+  /** The rrotor's models: each one's name, active version, how many precedents it holds and its `ada`. */
   async models(): Promise<ModelInfo[]> {
     return (await this.call<{ models: ModelInfo[] }>("GET", "/v1/models")).models;
   }
@@ -920,7 +942,7 @@ export class Ada {
   }
 
   /**
-   * A model from its JSON spec, checked by the kernel and the cloud's bounds: version 1, empty. `ada`: the Ada version it
+   * A model from its JSON spec, checked by the kernel and the rrotor's bounds: version 1, empty. `ada`: the Ada version it
    * runs (`ada.versions()`); left out, the latest stable. A beta only by its name; a deprecated, retired, unknown or
    * closed one is refused (`AdaVersionError`). `created` is the answer.
    */
@@ -949,8 +971,8 @@ export class Ada {
    * A chain of models, `POST /v1/beam`: one model's outcome is the next model's question. Each hop places the value
    * the beam holds in its `role` (`fixed` roles beside it) and passes the value's mass on by the model's calibrated
    * probabilities, summing where paths meet; `width` (default 10) keeps that many heaviest values between hops;
-   * `values` with `miss` lets the chain pass through a model that does not know. A read: one read per hop against
-   * the plan's month.
+   * `values` with `miss` lets the chain pass through a model that does not know. A read: one read per hop in
+   * the month's count (`usage()`).
    */
   async beam(start: string, hops: BeamHop[], options: BeamOptions = {}): Promise<Beam> {
     const body = drop({ start, hops, width: options.width, values: options.values, miss: options.miss, clearance: options.clearance });
@@ -1011,19 +1033,19 @@ export class Ada {
     return answer.raw ?? new TextEncoder().encode(answer.body);
   }
 
-  /** The org's plan, its models, and the precedents they hold against its cap. */
+  /** The models, the precedents they hold and the reads counted this month. */
   usage(): Promise<Usage> {
     return this.call("GET", "/v1/usage");
   }
 
-  // SDK 3.0's calls for a self-hosted runtime: the cloud keeps no runs and deploys no repos
+  // SDK 3.0's calls, for a runtime of that time: a rrotor keeps no model's run and deploys no model from a repo
 
-  /** A self-hosted runtime's. The cloud has no deploys: a model is its spec (`createModel`, `setSpec`). */
+  /** A 3.0 runtime's. A rrotor's model is its spec (`createModel`, `setSpec`), never a deploy. */
   deploy(repo: string, commit: string, token?: string): Promise<{ model: string; version: number; commit_sha: string }> {
     return this.call("POST", "/v1/models/deploy", token === undefined ? { repo, commit } : { repo, commit, token });
   }
 
-  /** A self-hosted runtime's run. The cloud answers every run at once and keeps none (E_RUN_MISSING). */
+  /** A 3.0 runtime's run. A rrotor answers a model's run at once and keeps none. */
   run(runId: string): Promise<Record<string, unknown>> {
     return this.call("GET", `/v1/runs/${q(runId)}`);
   }
@@ -1032,7 +1054,7 @@ export class Ada {
     return (await this.call<{ lines: unknown[] }>("GET", `/v1/runs/${q(runId)}/log`)).lines;
   }
 
-  /** A self-hosted runtime's run that waits. The cloud never waits: a decision says `ask` instead. */
+  /** A 3.0 runtime's run that waits. A rrotor's model never waits: a decision says `ask` instead. */
   async resume<T = unknown>(runId: string, answer: unknown): Promise<Result<T>> {
     return asResult(await this.call("POST", `/v1/runs/${q(runId)}/continue`, { answer }));
   }
@@ -1047,7 +1069,7 @@ export class AdaReleases {
   constructor(readonly client: Ada) {}
 
   /**
-   * `GET /v1/ada`: every Ada version (name, status, dates, whether it changes answers, notes, the org's models on it),
+   * `GET /v1/ada`: every Ada version (name, status, dates, whether it changes answers, notes, the models on it),
    * newest first, and the latest stable. A server of a newer contract than the SDK's: `ClientTooOldError`.
    */
   async versions(): Promise<AdaVersions> {
@@ -1103,7 +1125,7 @@ export interface Candidate {
 }
 
 /**
- * One model of the org. 3.0's calls (`call`, `record`, `query`, `facts`, `probabilities`, `learn`) answer a Result.
+ * One model of the rrotor. 3.0's calls (`call`, `record`, `query`, `facts`, `probabilities`, `learn`) answer a Result.
  * `model.ada` is the client; the Ada version a model runs is `(await model.info()).ada`, each version's in `versions()`.
  */
 export class AdaModel {
@@ -1368,21 +1390,22 @@ export class AdaModel {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// A local rrotor: the runtime you install (a Docker image on 127.0.0.1:7777) that hosts your programs (glyphh.json and
-// program.py, sandboxed, with a local secrets vault, cron schedules, a SQLite database and approvals) and your CLIs (a
-// kind of program, run one command at a time in the same sandbox). Not Ada Cloud: programs are not Ada models, and
-// the Glyphh server only grants the runtime its licence.
+// A rrotor: the runtime you host yourself (open source, the image ghcr.io/glyphh-ai/rrotor) that runs your programs
+// (glyphh.json and program.py, sandboxed, with a secrets vault, cron schedules, a SQLite database and approvals) and
+// your CLIs (a kind of program, run one command at a time in the same sandbox), and keeps your Ada models
+// (`Runtime.ada`). It needs no licence and calls nobody. Its address is yours to give: there is no default.
 //
-//     const rt = new Runtime();                          // http://127.0.0.1:7777, the local token the installer kept
+//     const rt = new Runtime();                          // RROTOR_URL and RROTOR_TOKEN from the environment
 //     await rt.deploy({ path: "./daily_sales" });         // the folder's HEAD commit, as a git bundle
 //     let run = await rt.call("daily_sales", "start", { day: "2026-10-30" });
 //     if (run.status === "needs_approval") run = await rt.approve(run.run_id);   // only as the person decides
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Where a local rrotor answers: the host's loopback only, the port the installer publishes. */
-export const DEFAULT_RUNTIME_URL = "http://127.0.0.1:7777";
 /** Seconds `Runtime.wait` waits for a run to end before it throws (the run goes on). */
 export const RUN_TIMEOUT = 1200;
+/** What a rrotor answers at `/v1/visibility`: a setting of the sign-in through Glyphh, which no longer runs. */
+export type Visibility = "private" | "public";
+export const VISIBILITIES: readonly Visibility[] = ["private", "public"];
 const ENDED: readonly string[] = ["done", "failed", "expired", "cancelled"];
 
 export type RunStatus = Status | "running";
@@ -1495,10 +1518,9 @@ export interface Cli {
 }
 
 /**
- * The licence a rrotor holds (`GET /v1/licence`), never the key. rrotor is complete without one: a licence adds only
- * signing in through Glyphh, Glyphh-managed connections (`{"app": ...}`) and the catalogue review on Glyphh. `licensed`
- * says whether it counts now (until 14 days past `expires_at`, `in_grace` then); with none held, `refused` names the
- * sources rrotor found no good key in.
+ * What a rrotor answers at `GET /v1/licence`, never a key. A rrotor needs no licence and Glyphh issues none: one with
+ * no key answers `state` none and `licensed` false (`refused`: the sources it found no key in), and nothing it does
+ * is limited. The other fields are those of a key issued before.
  */
 export interface Licence {
   state: "none" | "valid" | "expired" | "bad";
@@ -1514,7 +1536,7 @@ export interface Licence {
   refused?: Array<{ source: string; reason: string }>;
 }
 
-/** @deprecated A rrotor before 0.11.0's licence, with the limits it applied; what `setLicence` answers there. */
+/** @deprecated What a rrotor before 0.11.0 answered `setLicence` with. */
 export interface LegacyLicence {
   tier: "free" | "pro" | "team" | "enterprise";
   community: boolean;
@@ -1532,10 +1554,10 @@ export interface LegacyLicence {
 
 /**
  * One of a program's connections (glyphh.json's `connections`, rrotor 1.1.0): an outside tool server its functions
- * call with `ctx.connection(name)`, the call made by rrotor, never from the sandbox. `kind` mcp: the org's own MCP
+ * call with `ctx.connection(name)`, the call made by rrotor, never from the sandbox. `kind` mcp: your own MCP
  * server (`mcp`; `secret`, the program's secret `CONNECTION_<NAME>` sent as the whole Authorization header, optional;
- * `credential`, whether it is set). `kind` app: a Glyphh-managed one (`app`, a Pipedream app slug; `licensed`: it
- * needs a licence). `tools` is the scope. Never a secret's value.
+ * `credential`, whether it is set). `kind` app: one that was managed by Glyphh (`app`, `licensed`), which no longer
+ * runs: never ready. `tools` is the scope. Never a secret's value.
  */
 export interface Connection {
   program: string;
@@ -1590,9 +1612,9 @@ export interface DeadEvent {
 }
 
 export interface RuntimeOptions {
-  /** rrotor's address; else RROTOR_URL, or http://127.0.0.1:7777. */
+  /** Your rrotor's address; else RROTOR_URL. No default: ConfigError. */
   url?: string;
-  /** The local token (a self-hosted rrotor: a runtime key); else RROTOR_TOKEN, else ~/.glyphh/rrotor/token. */
+  /** A runtime key (a local rrotor: its local token); else RROTOR_TOKEN, else the file ~/.glyphh/rrotor/token. */
   token?: string;
   transport?: Transport;
   /** Seconds a read keeps being sent again while rrotor is unreachable; 0: never. Default 30. */
@@ -1614,7 +1636,7 @@ export type Deploy =
 export class RrotorError extends AdaError {
   override name = "RrotorError";
 }
-/** E_AUTH (401): no token, or not this rrotor's (the local token is in ~/.glyphh/rrotor/token). */
+/** E_AUTH (401): no token, or not this rrotor's. */
 export class RrotorAuthError extends RrotorError {
   override name = "RrotorAuthError";
 }
@@ -1622,7 +1644,7 @@ export class RrotorAuthError extends RrotorError {
 export class RrotorForbiddenError extends RrotorError {
   override name = "RrotorForbiddenError";
 }
-/** E_LOCAL_ONLY (403): changing the runtime itself (its licence, its parts) is for a local rrotor. */
+/** E_LOCAL_ONLY (403): changing the runtime itself (its parts) is for a local rrotor. */
 export class LocalOnlyError extends RrotorError {
   override name = "LocalOnlyError";
 }
@@ -1677,11 +1699,11 @@ export class NotHeadError extends RrotorError {
     return str(this.detail.head);
   }
 }
-/** E_LICENCE (400): the licence key handed in is not a good one. */
+/** E_LICENCE (400): a rrotor before 0.11.0 refused the key handed to `setLicence`. */
 export class LicenceError extends RrotorError {
   override name = "LicenceError";
 }
-/** E_NOT_IN_PLAN (403). */
+/** E_NOT_IN_PLAN (403): a rrotor before 0.11.0's limit. A rrotor since limits nothing. */
 export class NotInPlanError extends RrotorError {
   override name = "NotInPlanError";
 }
@@ -1719,7 +1741,7 @@ export const RUNTIME_TYPED: Record<string, typeof AdaError> = {
   E_LICENCE: LicenceError,
   E_NOT_IN_PLAN: NotInPlanError,
 };
-/** What a runtime shares with a self-hosted cluster's refusals: those classes, as they were. */
+/** What a runtime shares with a cluster's refusals: those classes, as they were. */
 const SHARED = ["E_NO_HEAD", "E_HEAD_LOST", "E_NOT_COMMITTED", "E_RUN_LOST", "E_READ_ONLY", "E_VERSION_MISSING"];
 
 /** The typed error for a runtime's code (RrotorError for one the SDK does not know). */
@@ -1794,8 +1816,8 @@ export async function bundleOf(folder: string, commit?: string): Promise<{ bundl
 }
 
 /**
- * A rrotor: your local one by default (http://127.0.0.1:7777 and its local token), or a self-hosted one by its URL
- * and a runtime key. Reads are sent again while it is unreachable for a moment; a write never is, but a cluster's
+ * A rrotor you host, by its address (`url`, else RROTOR_URL; none: ConfigError) and a token (a runtime key, or a
+ * local one's token). Reads are sent again while it is unreachable for a moment; a write never is, but a cluster's
  * E_NO_HEAD and a 429 are waited out (the write was not made).
  */
 export class Runtime {
@@ -1810,7 +1832,7 @@ export class Runtime {
   #ada: Ada | undefined;
 
   constructor(options: RuntimeOptions = {}) {
-    this.url = (options.url ?? env("RROTOR_URL") ?? DEFAULT_RUNTIME_URL).replace(/\/+$/, "");
+    this.url = address("Runtime", options.url, RROTOR_URLS);
     this.#token = options.token ?? env("RROTOR_TOKEN");
     this.#tokenFile = options.tokenFile;
     this.#send = options.transport ?? fetchTransport;
@@ -1820,9 +1842,8 @@ export class Runtime {
   }
 
   /**
-   * The Ada models this rrotor hosts, through the same client as the Glyphh-hosted ones (`new Ada()`): `models()`,
-   * `decide(model, data)`, and `model(name)`'s `query`, `record` and `grade` are the same calls either way, sent to
-   * this rrotor with its token.
+   * The Ada models this rrotor keeps, through the `Ada` client: `models()`, `decide(model, data)`, and `model(name)`'s
+   * `query`, `record` and `grade`, sent to this rrotor with its token. The same as `new Ada({ url, key })` of it.
    */
   get ada(): Ada {
     if (!this.#ada) {
@@ -1857,7 +1878,7 @@ export class Runtime {
     if (!this.#token) {
       throw new RrotorError(
         "E_CONFIG",
-        "A token is needed: install a local rrotor with the glyphh plugin's rrotor skill (it keeps the local token in ~/.glyphh/rrotor/token), or set RROTOR_TOKEN (a self-hosted rrotor's runtime key).",
+        "A token is needed: pass `token`, or set RROTOR_TOKEN, to one of your rrotor's runtime keys (a local rrotor keeps its local token in ~/.glyphh/rrotor/token, read when it is there).",
       );
     }
     return this.#token;
@@ -1889,7 +1910,7 @@ export class Runtime {
     } catch (e) {
       throw new RrotorError(
         "E_UNREACHABLE",
-        `rrotor is not answering at ${this.url}: ${(e as Error).message}. Is it running? (docker ps --filter name=glyphh-rrotor; the glyphh plugin's rrotor skill installs and starts it.)`,
+        `rrotor is not answering at ${this.url}: ${(e as Error).message}. Is it running, and is this its address?`,
       );
     }
     const got: Record<string, string> = {};
@@ -1901,14 +1922,14 @@ export class Runtime {
 
   // the runtime
 
-  /** Its version, mode, sandbox layers, licence, cluster, runs waiting for approval and how many programs. */
+  /** Its version, mode, sandbox layers, cluster, runs waiting for approval and how many programs. */
   health(): Promise<Data> {
     return this.request("GET", "/v1/health");
   }
 
   /**
-   * The licence held, never the key (`state` none, valid, expired or bad; `licensed`). rrotor works whole without one;
-   * a licence adds only signing in through Glyphh, Glyphh-managed connections and the catalogue review on Glyphh.
+   * What the rrotor answers at `GET /v1/licence`, never a key. A rrotor needs no licence and Glyphh issues none: with
+   * no key it answers `state` none, and nothing is limited.
    */
   async licence(): Promise<Licence> {
     const got = await this.request<Licence & { licence?: Licence }>("GET", "/v1/licence");
@@ -1916,13 +1937,30 @@ export class Runtime {
   }
 
   /**
-   * @deprecated A rrotor before 0.11.0's way to take a key over its API. rrotor 0.11.0 and later have no such route:
-   * rrotor 1.1.0 reads its key from RROTOR_LICENCE or GLYPHH_LICENSE_KEY, the file /data/licence.key (read again each
-   * minute, no restart) or /etc/rrotor/license.key, or the link to Glyphh's server. A self-hosted rrotor before 0.11.0:
-   * LocalOnlyError; a bad key: LicenceError.
+   * @deprecated A rrotor before 0.11.0's way to take a key over its API. rrotor 0.11.0 and later have no such route,
+   * and a rrotor needs no licence: there is nothing to hand in.
    */
   setLicence(key: string): Promise<{ licence: LegacyLicence; kept: boolean }> {
     return this.request("PUT", "/v1/licence", undefined, key.trim());
+  }
+
+  /**
+   * @deprecated What the rrotor answers at `GET /v1/visibility`: `private` or `public`, a setting of the sign-in
+   * through Glyphh, which no longer runs. It decides nothing about who reaches a rrotor you host: its keys do.
+   */
+  async visibility(): Promise<Visibility> {
+    return (await this.request<{ visibility: Visibility }>("GET", "/v1/visibility")).visibility;
+  }
+
+  /**
+   * @deprecated `PUT /v1/visibility`. Glyphh's server kept the setting and no longer runs, so a rrotor refuses it:
+   * E_LINK_OFFLINE (a local rrotor: E_NOT_SELF_HOSTED; not the admin: E_ADMIN).
+   */
+  async setVisibility(value: Visibility): Promise<Visibility> {
+    if (!VISIBILITIES.includes(value)) {
+      throw new RrotorError("E_BAD_REQUEST", `A rrotor's visibility is private or public, not ${JSON.stringify(value)}.`);
+    }
+    return (await this.request<{ visibility: Visibility }>("PUT", "/v1/visibility", { visibility: value })).visibility;
   }
 
   // programs
@@ -2077,7 +2115,7 @@ export class Runtime {
 
   /**
    * One `tools/list` of a connection's server, each tool with `in_scope`: what the person picks the scope from. A
-   * Glyphh-managed one with no licence: RrotorError E_LICENSE_REQUIRED; a server that failed: E_CONNECTION.
+   * `kind` app one (Glyphh's, which no longer runs): RrotorError E_LICENSE_REQUIRED; a server that failed: E_CONNECTION.
    */
   testConnection(program: string, connection: string): Promise<ConnectionTest> {
     return this.request("POST", `/v1/programs/${q(program)}/connections/${q(connection)}/test`, {});
@@ -2111,42 +2149,56 @@ export class Runtime {
 
   /** The rrotor's log lines, the admin's alone: the daemon's lines, its runs' log lines and its audit events (`stream`:
    * daemon, run, audit), oldest first, each with its cursor `seq`. Narrowed by `program`, `run` (a run's id), `level`
-   * (at least: debug, info, warning, error), `origin` (the id of who started the work), `stream`; `since` a cursor (the
-   * lines after it), `limit` the newest so many (100; 1000). With `follow`, it goes on, asking every `poll` seconds for
-   * the lines after the last, until you stop iterating (`break`). No tail kept: E_LOGS_OFF; not the admin: E_ADMIN. */
+   * (at least: debug, info, warning, error, critical; a run's and an audit's lines count as info), `origin` (the
+   * initiator's id: who started the work), `stream`; `since` a cursor (the lines after it), `limit` the newest so many
+   * (100; 1000 at most). With `follow`, it goes on, asking for the lines after the last (up to 1000 at a time, `limit`
+   * being the first read's alone) and waiting `poll` seconds when none came, until you stop iterating (`break`).
+   * rrotor 1.7.0 and later. No lines kept: E_LOGS_OFF; an ask it does not take: E_LOGS; not the admin: E_ADMIN. */
   async *logs(options: LogsOptions = {}): AsyncGenerator<LogLine, void, undefined> {
-    const { follow = false, poll = LOGS_POLL, since, ...filters } = options;
+    const { follow = false, poll = LOGS_POLL, since, ...given } = options;
     let cursor = since;
+    let filters: Omit<LogsOptions, "follow" | "poll" | "since"> = given;
     for (;;) {
       const asked = Object.entries({ ...filters, since: cursor }).filter(([, v]) => v !== undefined);
       const query = asked.map(([k, v]) => `${k}=${q(String(v))}`).join("&");
       const said = await this.request<{ lines: LogLine[]; next: number }>("GET", "/v1/logs" + (query ? `?${query}` : ""));
       yield* said.lines;
       if (!follow) return;
+      // From here on every line after the cursor is wanted, not the newest few: a burst between two asks is read
+      // whole, a thousand at a time, with no wait while they keep coming.
       cursor = said.next;
+      filters = { ...given, limit: LOGS_MAX };
       if (said.lines.length === 0) await this.#clock.sleep(poll);
     }
   }
 }
 
-/** `Runtime` by the product's name: `new Rrotor(url, token).logs({ follow: true })`. */
+/** `Runtime` by the product's name: `new Rrotor({ url, token }).logs({ follow: true })`. */
 export const Rrotor = Runtime;
 export type Rrotor = Runtime;
 
 /** Seconds `Runtime.logs({ follow: true })` waits before it asks again when no line came. */
 export const LOGS_POLL = 1;
 
-/** One of a rrotor's log lines: `seq` its cursor, `stream` daemon, run or audit; the rest is the line's own. */
+/** The most lines a rrotor answers at once (`GET /v1/logs`'s `limit`): what a follow asks for after its first read. */
+export const LOGS_MAX = 1000;
+
+/** One of a rrotor's log lines: `seq` its cursor, `stream` daemon, run or audit; the rest is the line's own. A daemon
+ * line has `at`, `level`, `logger`, `message`; a run's line `at` and what the run logged; an audit event `kind` and
+ * `actor`; one written while a run is handled carries `run_id`, `program` and `initiator`. */
 export interface LogLine {
   seq: number;
   stream: "daemon" | "run" | "audit";
   at?: string;
   level?: string;
+  logger?: string;
   message?: string;
   event?: string;
+  kind?: string;
+  actor?: Record<string, unknown>;
   run_id?: string;
   program?: string;
-  origin?: string;
+  initiator?: { type?: string; id?: string; [key: string]: unknown };
   [key: string]: unknown;
 }
 
@@ -2154,7 +2206,7 @@ export interface LogLine {
 export interface LogsOptions {
   program?: string;
   run?: string;
-  level?: "debug" | "info" | "warning" | "error";
+  level?: "debug" | "info" | "warning" | "error" | "critical";
   origin?: string;
   stream?: "daemon" | "run" | "audit";
   since?: number;

@@ -1,4 +1,4 @@
-"""The runtime client against a local rrotor's fixtures (contract/runtime-fixtures.json, written from rrotor's code):
+"""The runtime client against a rrotor's fixtures (contract/runtime-fixtures.json, written from rrotor's code):
 every request as rrotor expects it (the paths, the bodies, the local token), every answer typed, every refusal its
 typed RrotorError; reads sent again while rrotor is unreachable for a moment, writes never. No network: a fake
 transport answers."""
@@ -19,6 +19,7 @@ import glyphh.runtime
 from glyphh import (
     AdaError,
     CliDeniedError,
+    ConfigError,
     LocalOnlyError,
     ManifestError,
     NoHeadError,
@@ -34,7 +35,7 @@ from glyphh import (
 ROOT = Path(__file__).parents[3]
 CONTRACT = json.loads((ROOT / "contract" / "runtime.json").read_text())
 FIXTURES = json.loads((ROOT / "contract" / "runtime-fixtures.json").read_text())
-URL = "http://127.0.0.1:7777"
+URL = "https://rrotor.test"
 TOKEN = "local-token-test"
 
 
@@ -106,23 +107,40 @@ def test_every_fixture_is_its_schema_and_the_ada_contract_is_untouched():
     assert json.loads((ROOT / "contract" / "contract.json").read_text())["contract"] == glyphh.SUPPORTED_CONTRACT == 5
 
 
-def test_the_address_and_the_token_default_to_the_local_rrotor(monkeypatch, tmp_path):
+def test_no_address_is_refused_when_the_runtime_is_made_never_defaulted(monkeypatch, tmp_path):
+    for name in ("RROTOR_URL", "RROTOR_TOKEN", "GLYPHH_ADA_URL", "GLYPHH_RUNTIME_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(glyphh.runtime.Path, "home", lambda: tmp_path)
+    for made in (lambda: Runtime(), lambda: Runtime(token=TOKEN), lambda: Runtime(" ", TOKEN)):
+        with pytest.raises(ConfigError) as caught:
+            made()
+        said = caught.value.message
+        assert caught.value.code == "E_CONFIG" and isinstance(caught.value, AdaError) and "no default" in said
+        assert "Runtime(url=...)" in said and "RROTOR_URL" in said
+    assert not hasattr(glyphh, "DEFAULT_RUNTIME_URL") and not hasattr(glyphh.runtime, "DEFAULT_RUNTIME_URL")
+    assert "DEFAULT_RUNTIME_URL" not in glyphh.__all__
+
+
+def test_the_address_is_given_and_the_token_may_be_the_local_one_kept(monkeypatch, tmp_path):
     monkeypatch.delenv("RROTOR_URL", raising=False)
     monkeypatch.delenv("RROTOR_TOKEN", raising=False)
     monkeypatch.setattr(glyphh.runtime.Path, "home", lambda: tmp_path)
     with pytest.raises(RrotorError) as caught:
-        Runtime()
-    assert caught.value.code == "E_CONFIG" and "rrotor skill" in caught.value.message
+        Runtime(URL)
+    assert caught.value.code == "E_CONFIG" and "RROTOR_TOKEN" in caught.value.message
     kept = glyphh.runtime.token_path()
     assert kept == tmp_path / ".glyphh" / "rrotor" / "token"
     kept.parent.mkdir(parents=True)
     kept.write_text("from-the-file\n")
-    rt = Runtime()
-    assert rt.url == glyphh.DEFAULT_RUNTIME_URL == URL and rt.token == "from-the-file"
+    rt = Runtime(URL + "/")
+    assert rt.url == URL and rt.token == "from-the-file"
+    with pytest.raises(ConfigError):  # the token kept is a credential, never an address
+        Runtime()
     monkeypatch.setenv("RROTOR_URL", "https://rrotor.acme.com/")
     monkeypatch.setenv("RROTOR_TOKEN", "a-runtime-key")
     rt = Runtime()
     assert rt.url == "https://rrotor.acme.com" and rt.token == "a-runtime-key"
+    assert Runtime(url=URL).url == URL and rt.ada.url == "https://rrotor.acme.com"
 
 
 def test_programs_are_listed_typed_a_cli_among_them():
@@ -298,7 +316,8 @@ def test_the_logs_are_read_once_or_followed_from_the_cursor_waiting_only_when_no
     rt, fake = runtime(answered("the logs"))
     lines = list(rt.logs(program="sales_sync", level="info"))
     asked(fake, "the logs", 0)
-    assert [x["seq"] for x in lines] == [41, 42] and lines[0]["origin"] == "chris@glyphh.ai" and clock == []
+    assert [x["seq"] for x in lines] == [41, 42] and lines[0]["initiator"]["id"] == "key:9f2c41d07ab3" and clock == []
+    assert lines[1]["kind"] == "run.end" and "level" not in lines[1]  # an audit event, as rrotor keeps it
     rt, fake = runtime(answered("the logs"), answered("the logs after a cursor, none yet"), answered("the logs after a cursor"))
     followed = rt.logs(follow=True, program="sales_sync", level="info", poll=0.5)
     got = [next(followed)["seq"] for _ in range(3)]
@@ -309,6 +328,12 @@ def test_the_logs_are_read_once_or_followed_from_the_cursor_waiting_only_when_no
     rt, fake = runtime((200, {"lines": [], "next": 7}))
     assert list(rt.logs(since=7, limit=5, stream="audit", run="r-1", origin="o")) == []
     assert fake.calls[0][1] == "/v1/logs?run=r-1&origin=o&stream=audit&limit=5&since=7"
+    # A follow's limit is its first read's alone: after it, every line past the cursor, a thousand at a time.
+    rt, fake = runtime((200, {"lines": [{"seq": 9, "stream": "run"}], "next": 9}), (200, {"lines": [{"seq": 10, "stream": "run"}], "next": 10}))
+    followed = rt.logs(follow=True, limit=1)
+    assert [next(followed)["seq"] for _ in range(2)] == [9, 10] and clock == [0.5]
+    followed.close()
+    assert [c[1] for c in fake.calls] == ["/v1/logs?limit=1", "/v1/logs?limit=1000&since=9"]
 
 
 def test_a_rrotor_without_the_tail_is_refused_at_once(clock):
@@ -317,6 +342,34 @@ def test_a_rrotor_without_the_tail_is_refused_at_once(clock):
         list(rt.logs(follow=True))
     asked(fake, "the tail off")
     assert caught.value.code == "E_LOGS_OFF" and clock == [] and glyphh.Rrotor is Runtime
+
+
+def test_the_visibility_is_read_and_set_by_the_admin_alone():
+    rt, fake = runtime(
+        answered("the visibility"),
+        answered("the visibility set"),
+        answered("the visibility set by a caller"),
+        answered("the visibility set with no link to Glyphh"),
+        answered("the visibility set on a local rrotor"),
+    )
+    assert rt.visibility() == "private"
+    asked(fake, "the visibility", 0)
+    assert rt.set_visibility("public") == "public"
+    asked(fake, "the visibility set", 1)
+    for name, code, status in [
+        ("the visibility set by a caller", "E_ADMIN", 403),
+        ("the visibility set with no link to Glyphh", "E_LINK_OFFLINE", 409),
+        ("the visibility set on a local rrotor", "E_NOT_SELF_HOSTED", 400),
+    ]:
+        with pytest.raises(RrotorError) as caught:
+            rt.set_visibility("public")
+        asked(fake, name)
+        assert (caught.value.code, caught.value.status) == (code, status)
+    assert len(fake.calls) == 5  # a refused write is never sent again
+    with pytest.raises(RrotorError) as caught:
+        rt.set_visibility("Public")
+    assert caught.value.code == "E_BAD_REQUEST" and len(fake.calls) == 5
+    assert glyphh.runtime.VISIBILITIES == ("private", "public")
 
 
 @pytest.mark.parametrize(
@@ -351,7 +404,7 @@ def test_rrotor_unreachable_a_read_is_sent_again_a_write_never(clock):
     rt, fake = runtime(OSError("refused"))
     with pytest.raises(RrotorError) as caught:
         rt.call("daily_sales")
-    assert caught.value.code == "E_UNREACHABLE" and "127.0.0.1:7777" in caught.value.message and len(fake.calls) == 1
+    assert caught.value.code == "E_UNREACHABLE" and URL in caught.value.message and len(fake.calls) == 1
     rt, fake = runtime((500, "not json"))
     with pytest.raises(RrotorError) as caught:
         rt.call("daily_sales")
@@ -369,6 +422,6 @@ def test_a_clusters_no_head_is_waited_out_and_its_seq_sent_back(clock):
         rt.programs()
 
 
-def test_ada_cloud_is_untouched_beside_it():
+def test_the_ada_client_is_untouched_beside_it():
     ada = glyphh.Ada("https://ada.test", "glyphh_ak_test", transport=Fake((200, {"models": []})))
     assert ada.models() == [] and ada.url == "https://ada.test"

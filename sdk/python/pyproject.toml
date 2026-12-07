@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "glyphh"
-version = "6.2.0"
-description = "Ada for Python and the glyphh command: typed decisions from your own precedents, from Ada Cloud (https://ada.glyphh.ai) with an API key or a Glyphh sign-in; and a client for your local rrotor, the runtime that hosts your programs and CLIs."
+version = "7.1.0"
+description = "A client for a rrotor you host yourself (github.com/glyphh-ai/rrotor), and the glyphh command: Ada, typed decisions from your own precedents, on the models your rrotor keeps; and Runtime, its programs and CLIs. The rrotor's address is given, never assumed."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

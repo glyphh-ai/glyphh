@@ -1,6 +1,6 @@
 ---
 name: rrotor-programs
-description: Write a program or a CLI manifest for rrotor, the local Glyphh runtime: glyphh.json and program.py (functions, inputs, approvals, secrets, schedules, triggers (on, retry, hooks), calls to other programs (calls, ctx.call), connections to outside MCP servers (ctx.connection), a contract, a SQLite database, a DuckDB database for aggregating data, rrotor's Ada models, agents over the Agent Client Protocol, a page shown in Claude as an applet, declared hosts), or a "kind": "cli" manifest that installs a pinned command-line tool. Use when the person wants something to run on their rrotor (a job, an integration, a scheduled task, a webhook, a step that runs when another finishes, a call of an MCP server's tools, a data aggregation, a decision by an Ada model on rrotor, an agent a program drives, a panel inside Claude, a sandboxed CLI such as gh), before deploying it with the rrotor skill. Not for Ada models in Ada Cloud (the ada skill).
+description: Write a program or a CLI manifest for rrotor, the open source runtime the person hosts themselves: glyphh.json and program.py (functions, inputs, approvals, secrets, schedules, triggers (on, retry, hooks), calls to other programs (calls, ctx.call), connections to outside MCP servers (ctx.connection), a contract, a SQLite database, a DuckDB database for aggregating data, rrotor's Ada models, agents over the Agent Client Protocol, a page shown in Claude as an applet, declared hosts), or a "kind": "cli" manifest that installs a pinned command-line tool. Use when the person wants something to run on their rrotor (a job, an integration, a scheduled task, a webhook, a step that runs when another finishes, a call of an MCP server's tools, a data aggregation, a decision by an Ada model on rrotor, an agent a program drives, a panel inside Claude, a sandboxed CLI such as gh), before deploying it with the rrotor skill. Building and tuning an Ada model itself is the ada skill's.
 ---
 
 # Writing a program or a CLI for rrotor
@@ -129,8 +129,7 @@ Agree with the person which server, and which of its tools the program may call.
 
 ```json
 "connections": {
-  "crm": {"mcp": "https://mcp.acme.com/mcp", "tools": ["search_deals", "get_deal"]},
-  "mail": {"app": "gmail", "tools": ["send_email"]}
+  "crm": {"mcp": "https://mcp.acme.com/mcp", "tools": ["search_deals", "get_deal"]}
 }
 ```
 
@@ -143,13 +142,11 @@ def start(ctx, inputs):
     return Result.done(found["content"])
 ```
 
-- A name is snake case (`^[a-z][a-z0-9_]{0,52}$`). `{"mcp": "https://...", "tools": [...]}` is the organisation's own
-  MCP server: free; an `https` URL with no user or password and no wildcard host; its host joins the egress
+- A name is snake case (`^[a-z][a-z0-9_]{0,52}$`). `{"mcp": "https://...", "tools": [...]}` is the MCP
+  server to call: an `https` URL with no user or password and no wildcard host; its host joins the egress
   allowlist beside `hosts`. Its credential, when it needs one, is the program's secret `CONNECTION_<NAME>` (here
   `CONNECTION_CRM`), the whole `Authorization` header value (`Bearer ...`); declare it in `secrets` and the person sets
   it with `secrets_form`.
-- `{"app": "<app>", "tools": [...]}` is a Glyphh-managed connection (a Pipedream app slug, signed in once per
-  organisation on Glyphh): it needs a licence and a linked rrotor (`E_LICENSE_REQUIRED`, `E_CONNECTION_SERVER`).
 - `tools` is the scope: a tool outside it is `E_CONNECTION_TOOL`, none listed means nothing may be called; a name the
   manifest does not declare is `E_CONNECTION_UNDECLARED`. `connection_test` (the rrotor skill) lists what the server
   offers. A CLI has no connections.
@@ -158,7 +155,7 @@ def start(ctx, inputs):
   server that failed). `ctx.connections.names()` lists the names. Each call is audited and counted
   (`connections_called`), never its arguments.
 - Tests: `Harness(..., connections={"crm": FakeConnection(["search_deals"], {"search_deals": lambda args: {...}})})`;
-  `.calls` lists what was called, and `FakeConnection(..., refuse="E_LICENSE_REQUIRED")` refuses every call.
+  `.calls` lists what was called, and `FakeConnection(..., refuse="E_CONNECTION")` refuses every call.
 
 ## Calls and triggers: programs as steps of a pipeline
 
@@ -350,6 +347,7 @@ A CLI is a kind of program: no `program.py`, no functions or schedules, a `cli` 
   in a program's `clis`. A CLI of one of those names the person deployed stays theirs: the image never replaces it.
 - The glyphh command as a CLI of a team's own (rrotor's `examples/cli_glyphh`): `"install": {"pypi":
   "glyphh==<version>", "sha256": "<the wheel's>"}`, `"command": "glyphh"`, `"env": {"GLYPHH_API_KEY":
-  "secret:GLYPHH_API_KEY"}`, `"hosts": ["ada.glyphh.ai", "platform.glyphh.ai"]`.
+  "secret:GLYPHH_API_KEY", "GLYPHH_ADA_URL": "rrotor:address"}` (`rrotor:address` is this rrotor's own address),
+  `"home": true`, `"hosts": []`.
 
 Run it with `cli_run {cli, args}`: each call is a run with its exit code, stdout, stderr and the files it made.

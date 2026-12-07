@@ -1,14 +1,13 @@
 {
   "name": "glyphh",
-  "version": "4.3.0",
-  "description": "Glyphh for Claude: your Glyphh account and sign-in, the Ada skill that builds, loads, tunes and asks typed models in Ada Cloud through the Glyphh connector, the glyphh command, rrotor (your local runtime for programs, CLIs and agents, with each program's DuckDB, its own Ada models, a data catalog and access plan, rules on every run, reviews by its admin, and program pages shown inside Claude) installed and connected from Claude, pipelines into rrotor's graph (its semantic layer: your organisation's data as a knowledge graph with search and reasoning by proof) and apps on it, what Claude made (a page, a dashboard, a doc, a diagram, a deck, a design) published to your organisation's rrotor as an app for review, and the file ledger. Ada is in every plan.",
+  "version": "5.0.0",
+  "description": "Claude Code with a rrotor you host yourself: rrotor (open source, one container you run) installed, connected and updated from Claude, programs and CLIs written for it, pipelines into its graph, what Claude made published to it as an app, its Ada models built, tuned and asked, the glyphh command, and the file ledger. No Glyphh account or service: it works with the rrotor whose address you set.",
   "author": {
     "name": "Glyphh AI",
     "url": "https://glyphh.ai"
   },
   "homepage": "https://github.com/glyphh-ai/glyphh",
   "repository": "https://github.com/glyphh-ai/glyphh",
-  "documentationUrl": "https://docs.glyphh.ai/plugin",
   "supportUrl": "mailto:support@glyphh.ai",
   "privacyPolicyUrl": "https://glyphh.ai/privacy",
   "termsOfServiceUrl": "https://glyphh.ai/terms",

@@ -1,6 +1,6 @@
 {
   "runtime": 1,
-  "description": "A local rrotor's API (the runtime a person installs, a Docker image on 127.0.0.1:7777, that hosts their programs and CLIs), as the SDKs' Runtime client reads it. Its own contract beside Ada Cloud's contract.json, which it does not touch: rrotor sends no Glyphh-Contract header. Written from rrotor's code (glyphh-ai/rrotor, src/rrotord/api/routes.py and ops.py, docs/architecture.md section 7; the licence, connections, hooks and the dead letter from rrotor 1.1.0's docs/reference/rest-api.md), not recorded from a running image. Every route takes Authorization: Bearer <the local token> (a self-hosted rrotor: a runtime key); a refusal is {error: {code, message, ...}}.",
+  "description": "A rrotor's API (the runtime a person hosts themselves, a container at the address they give it, that hosts their programs and CLIs), as the SDKs' Runtime client reads it. Its own contract beside Ada's contract.json, which it does not touch: rrotor sends no Glyphh-Contract header. Written from rrotor's code (glyphh-ai/rrotor, src/rrotord/api/routes.py and ops.py, docs/architecture.md section 7; the licence, connections, hooks and the dead letter from rrotor 1.1.0's docs/reference/rest-api.md; the visibility from the routes rrotor's visibility change adds), not recorded from a running image. Every route takes Authorization: Bearer <the local token> (a self-hosted rrotor: a runtime key); a refusal is {error: {code, message, ...}}.",
   "routes": {
     "GET /v1/programs": "programs",
     "POST /v1/programs/deploy {bundle, commit} | {repo, commit, token?}": "program_version (201)",
@@ -25,6 +25,8 @@
     "POST /v1/hooks/{program}/{function} (Rrotor-Event-Id: <id>) <any JSON>": "hook (202)",
     "GET /v1/dead?program=": "dead",
     "POST /v1/dead/{id}/replay": "dead_event",
+    "GET /v1/visibility": "visibility",
+    "PUT /v1/visibility {visibility}": "visibility",
     "GET /v1/logs?program=&run=&level=&origin=&stream=&since=&limit=": "logs"
   },
   "run": {
@@ -341,13 +343,21 @@
   "logs": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Logs",
-    "description": "GET /v1/logs: the admin's tail of a rrotor node's log lines (streams daemon, run, audit), each with its cursor seq, oldest first; next is the cursor to ask since with for the lines after them (glyphh-ai/rrotor, docs/operations/observability.md, the tail). Not the admin: E_ADMIN; no lines kept: E_LOGS_OFF (503); an ask it does not take: E_LOGS",
+    "description": "GET /v1/logs (rrotor 1.7.0): the admin's tail of a rrotor node's log lines (streams daemon, run, audit), the newest limit (100; 1000 at most) that match, oldest first, each with its cursor seq; next is the cursor to ask since with for the lines after them. A line is its stream's own: a daemon line has at, level, logger, message; a run's line at and what the run logged; an audit event id, at, kind, actor; one written while a run is handled carries run_id, program and initiator {type, id}, whose id the origin filter reads. level is at least that level (debug, info, warning, error, critical; a run's and an audit's lines count as info). With follow=1 rrotor answers server-sent events instead, which the SDKs do not use (glyphh-ai/rrotor, docs/operations/observability.md, the tail). Not the admin: E_ADMIN; no lines kept: E_LOGS_OFF (503); an ask it does not take: E_LOGS (400)",
     "type": "object",
     "required": ["lines", "next"],
     "properties": {
-      "lines": { "type": "array", "items": { "type": "object", "required": ["seq", "stream"] } },
+      "lines": { "type": "array", "items": { "type": "object", "required": ["seq", "stream"], "properties": { "seq": { "type": "integer" }, "stream": { "enum": ["daemon", "run", "audit"] } } } },
       "next": { "type": "integer" }
     }
+  },
+  "visibility": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Visibility",
+    "description": "GET and PUT /v1/visibility: who may connect to the rrotor. private (the default): only its org's members; public: anyone with a Glyphh account, as a plain caller, never its admin. Glyphh's server keeps the setting. A PUT is the admin's alone (E_ADMIN), refused with no live link to Glyphh (E_LINK_OFFLINE, 409) and on a local rrotor, which has no public address (E_NOT_SELF_HOSTED, 400)",
+    "type": "object",
+    "required": ["visibility"],
+    "properties": { "visibility": { "enum": ["private", "public"] } }
   },
   "licence_kept": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -442,6 +452,8 @@
     "E_ADMIN",
     "E_EVENT_MISSING",
     "E_EVENT_STATE",
+    "E_LINK_OFFLINE",
+    "E_NOT_SELF_HOSTED",
     "E_LOGS",
     "E_LOGS_OFF"
   ]

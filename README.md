@@ -4,11 +4,11 @@
 (`ada.glyphh.ai`, `api.glyphh.ai`, `platform.glyphh.ai`) is shut down. The code is all here for you to read,
 run and build on. More about Glyphh: [glyphh.ai](https://glyphh.ai).
 
-**Ada answers where you run it.** The SDKs, the `glyphh` command and the plugins have no host built in: you point
-them at where your Ada runs, for example your own [rrotor](https://github.com/glyphh-ai/rrotor), which answers the
-same Ada API, or the server in this repository. Set `GLYPHH_ADA_URL` (or pass `url` to the client, or run
-`glyphh login --url https://...` once to keep the address beside your API key); with none of them the SDK refuses
-with a clear error and never falls back to a default.
+**Ada answers where you run it: a rrotor you host yourself.** [rrotor](https://github.com/glyphh-ai/rrotor) is open
+source, needs no licence from Glyphh and calls nobody; it keeps your Ada models and answers the Ada API. The SDKs,
+the `glyphh` command and the `glyphh` plugin talk only to it, and have no address built in: set `RROTOR_URL` (or
+pass `url` to the client, or run `glyphh login --url https://...` once to keep the address beside your key). With
+none of them they refuse with a clear error and never fall back to a default.
 
 Ada is a classifier that learns from precedent. You describe your cases once as a JSON spec, load past cases with
 their outcomes, then ask about a new case. Ada answers from the cases most like it:
@@ -33,7 +33,7 @@ The benchmarks below are experiments, not validated production results.
 | [`platform`](platform) | The web app in front of it (Hono + React): sign-in, models, keys, the staff view, and the demos that ran on demo.glyphh.ai |
 | [`sdk/python`](sdk/python), [`sdk/typescript`](sdk/typescript) | The SDKs (`pip install glyphh`, `npm i @glyphh-ai/glyphh`) and the `glyphh` command |
 | [`contract`](contract) | JSON Schema of Ada's answers and the fixtures both SDKs are tested against |
-| [`plugins`](plugins) | Claude Code plugins: `glyphh` (the Ada skill, the connector, the command's skill) and `resume-screener` |
+| [`plugins`](plugins) | Claude Code plugins: `glyphh` (your own rrotor installed, connected and driven from Claude: its programs, graph, apps and Ada models, the `glyphh` command's skill, and the file ledger) and `resume-screener` |
 | [`benchmarks`](benchmarks) | Ada against Claude on public data (Banking77, German Credit), plus earlier experiments in `benchmarks/research` |
 | [`demos/expenses`](demos/expenses) | The expense-approvals demo |
 

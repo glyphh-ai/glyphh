@@ -89,7 +89,7 @@ def test_the_others_step_names_what_adas_nearest_show() -> None:
     me = json.loads(got["others"]["history"]["s"]["history_who"])
     facts = {
         "history": [{"score": 0.97, "tree": tree(twin, "history")}, {"score": 1.0, "tree": tree(me, "history")}],
-        "words": {"facts": [{"score": 0.4, "tree": tree(twin, "words")}]},  # a connector's wrapped answer
+        "words": {"facts": [{"score": 0.4, "tree": tree(twin, "words")}]},  # a tool's wrapped answer
         "when": [{"score": 1.0, "tree": tree([f"n{i}", f"N{i}", f"w{i}"], "when")} for i in range(3)],
     }
     app = steps.compare(got, facts)
@@ -174,6 +174,7 @@ def test_one_request_on_standard_input_is_screened_without_touching_the_disk(mon
 
     fake = types.ModuleType("glyphh")
     fake.Ada = lambda: types.SimpleNamespace(model=Model)  # type: ignore[attr-defined]
+    fake.AdaError = type("AdaError", (Exception,), {})  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "glyphh", fake)
     resume = base64.b64encode((FIXTURES / "strong-backend-resume.docx").read_bytes()).decode()
     request = {"email": "Hi, my resume is attached.\n\nKeisha", "role": "Backend Engineer",

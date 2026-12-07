@@ -1,6 +1,6 @@
 """Wiring programs and Ada models into an application: a rrotor's programs (call, continue, status, log, and waiting
-for a run to end), and Ada models through one client whether a rrotor hosts them (`Runtime.ada`) or Glyphh does
-(`Ada()`, at https://ada.glyphh.ai). No network: a fake transport answers."""
+for a run to end), and the Ada models a rrotor keeps through one client, reached from the runtime (`Runtime.ada`) or
+made by hand (`Ada(url, key)`). No network: a fake transport answers."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ import glyphh
 import glyphh.client
 from glyphh import Ada, Decision, ModelMissingError, Result, RrotorError, Run, Runtime
 
-RROTOR = "https://spike.glyphh.app"
-CLOUD = "https://ada.glyphh.ai"
+RROTOR = "https://rrotor.acme.test"
+OTHER = "https://rrotor.other.test"
 
 
 class Fake:
@@ -165,13 +165,13 @@ def answers():
     )
 
 
-def test_ada_models_are_the_same_calls_on_a_rrotor_and_on_glyphh():
-    on_rrotor, on_glyphh = Fake(*answers()), Fake(*answers())
+def test_ada_models_are_the_same_calls_from_the_runtime_and_from_an_ada_client():
+    on_rrotor, by_hand = Fake(*answers()), Fake(*answers())
     rt = Runtime(RROTOR, "a-runtime-key", transport=on_rrotor)
     assert rt.ada is rt.ada and rt.ada.url == RROTOR
-    hosted = Ada(key="glyphh_ak_test", transport=on_glyphh)
-    assert hosted.url == CLOUD
-    for client, fake, token in ((rt.ada, on_rrotor, "a-runtime-key"), (hosted, on_glyphh, "glyphh_ak_test")):
+    made = Ada(OTHER, "glyphh_ak_test", transport=by_hand)
+    assert made.url == OTHER
+    for client, fake, token in ((rt.ada, on_rrotor, "a-runtime-key"), (made, by_hand, "glyphh_ak_test")):
         models, decided, queried, recorded, graded = wired(client)
         assert [m.name for m in models] == ["refunds"] and models[0].ada == "ada-1-0"
         assert isinstance(decided, Decision) and decided.outcome == "refund" and not decided.ask
@@ -180,7 +180,7 @@ def test_ada_models_are_the_same_calls_on_a_rrotor_and_on_glyphh():
         assert graded == {"id": "p-9", "output": "default", "value": "deny"}
         assert all(h["authorization"] == f"Bearer {token}" for _, _, h, _ in fake.calls)
     strip = lambda fake, base: [(m, u.removeprefix(base), b) for m, u, _, b in fake.calls]  # noqa: E731
-    assert strip(on_rrotor, RROTOR) == strip(on_glyphh, CLOUD) == [
+    assert strip(on_rrotor, RROTOR) == strip(by_hand, OTHER) == [
         ("GET", "/v1/models", None),
         ("POST", "/v1/decide", {"model": "refunds", "data": {"order": {"total": 42}}}),
         ("POST", "/v1/runs", {"model": "refunds", "function": "query", "inputs": {"data": {"order": {"total": 42}}}}),

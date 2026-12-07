@@ -1,7 +1,7 @@
 # A model's spec
 
 The spec is JSON: what a case looks like, what the outcome is, and what each mistake costs. `ada_model_create
-{name, spec}` checks it (the kernel's own check, `E_SPEC` with a `path` saying where; then the cloud's bounds,
+{name, spec}` checks it (the kernel's own check, `E_SPEC` with a `path` saying where; then the rrotor's bounds,
 `E_SPEC_LIMIT`). Every field not marked required has a sound default.
 
 ```json
@@ -45,7 +45,7 @@ A role the case leaves out weighs nothing in its answer. Paths name a role as `l
 | `interactions` | Pairs of roles always read together: `[{"name": "plan_x_channel", "roles": ["ticket.what.plan", "ticket.what.channel"]}]` (learning finds the telling pairs by itself; declare one only when the user knows it matters) |
 | `temporal_source` | The role that is a case's time (`"ticket.what.opened"`); else when it was recorded |
 | `settings` | The levers ([tuning.md](tuning.md)) |
-| `seed`, `dimension` | The encoding (default 42 and 4,096; the cloud allows up to 8,192). Leave them unless there is a reason |
+| `seed`, `dimension` | The encoding (the seed's default is 42; a rrotor allows a dimension up to 8,192). Leave them unless there is a reason |
 
 ## Roles
 
@@ -64,7 +64,7 @@ goes by in data).
 **Choose each role's reading once.** Whether a role is exact, text, a number (and its bins) or a key part cannot be
 changed on a model that holds cases: the stored cases keep only how they were read (a number's bin, a text's words),
 not the data sent, so they cannot be read again another way (`E_SPEC_READING`). The fix is a new model with the new
-spec and an import of the history (the original file, not the export: the export holds cases as they were read).
+spec and the history loaded again (the original file, not the export: the export holds cases as they were read).
 Adding or taking away roles, the weights, costs and settings can change at any time, as new versions.
 
 ## The output: costs and asking
@@ -77,17 +77,16 @@ Adding or taking away roles, the weights, costs and settings can change at any t
   confidence, not costs.
 - `report`: the paths a fact tree shows (`["ticket.internal.cause"]`), each still cut by the reader's clearance.
 
-## Typed outputs and unions (`ada-1-2-beta`)
+## Typed outputs and unions
 
 A named output's `kind` says what its answer is. Pick the kind the question really has; leave it out for a choice.
-These run on `ada-1-2-beta` (kernel 3.15.0) only: make the model with `"ada": "ada-1-2-beta"`, and say it is a beta.
 
 | `kind` | The spec | A case records | The answer adds |
 |---|---|---|---|
 | `choice` (default) | `values` (optional) | one of them | |
 | `score` | `values`, in order, two or more | one of them | `level`: the expected level (0 = the first); a mistake costs the levels it is off |
 | `noul` | nothing more | `true` or `false` | `p`: P(true) |
-| `number` | `number: {min, max, step}` (200 bins at most in the cloud) | a number | `value`: the expected number; `outcome` is the likeliest bin's midpoint |
+| `number` | `number: {min, max, step}` (1,000 bins at most) | a number | `value`: the expected number; `outcome` is the likeliest bin's midpoint |
 | `many` | `values`, two or more | a list of them | `outcome` is a list; `probabilities` each value's P(true) |
 
 A **union**: `"when": {"output": "kind", "in": ["bug"]}` asks an output only when another's outcome is one of those
@@ -107,7 +106,6 @@ its own outcome leaves out is refused (`E_OUTPUT_WHEN`). The output hung on is a
 
 A case: `{"data": {...}, "outcomes": {"kind": "billing", "refund": 120, "urgent": true, "tags": ["web"]}}`.
 
-## The cloud's bounds
+## A rrotor's bounds
 
-A spec is at most 64 KB of JSON, 64 roles, 20 named outputs (a many output counts once and once per value), 200
-values an output (a number's bins), `k` 200 and `dimension` 8,192 (`E_SPEC_LIMIT` names the bound). No string may hold the NUL character.
+A spec is at most 64 KB of JSON and its `dimension` at most 8,192 (`E_SPEC_LIMIT` names the bound).

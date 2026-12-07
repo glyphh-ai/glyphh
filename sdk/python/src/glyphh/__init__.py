@@ -1,8 +1,8 @@
-"""Ada for Python: your models in Ada Cloud (https://ada.glyphh.ai), called with an API key. And `Runtime`: your
-local rrotor, the runtime you install that hosts your programs and CLIs (glyphh.runtime)."""
+"""A client for a rrotor you host yourself (github.com/glyphh-ai/rrotor): `Ada`, the Ada models it keeps, and
+`Runtime`, its programs and CLIs (glyphh.runtime). The rrotor's address is given, never assumed: `url=`, or
+RROTOR_URL."""
 
 from .client import (
-    DEFAULT_URL,
     FINAL,
     SUPPORTED_ADA,
     SUPPORTED_CONTRACT,
@@ -38,6 +38,7 @@ from .errors import (
     BacktestError,
     BusyError,
     ClientTooOldError,
+    ConfigError,
     ConflictError,
     ExpiredError,
     FewRolesError,
@@ -87,8 +88,8 @@ from .errors import (
     ScheduleMissingError,
 )
 from .runtime import (
-    DEFAULT_RUNTIME_URL,
     RUN_TIMEOUT,
+    VISIBILITIES,
     Approval,
     Cli,
     Connection,
@@ -107,8 +108,8 @@ from .runtime import (
 Rrotor = Runtime
 
 __all__ = [
-    "DEFAULT_RUNTIME_URL",
     "RUN_TIMEOUT",
+    "VISIBILITIES",
     "Approval",
     "Cli",
     "CliDeniedError",
@@ -140,7 +141,6 @@ __all__ = [
     "Schedule",
     "ScheduleMissingError",
     "Secret",
-    "DEFAULT_URL",
     "FINAL",
     "SUPPORTED_ADA",
     "SUPPORTED_CONTRACT",
@@ -164,6 +164,7 @@ __all__ = [
     "BusyError",
     "Beam",
     "ClientTooOldError",
+    "ConfigError",
     "ConflictError",
     "Decision",
     "ExpiredError",
@@ -202,4 +203,4 @@ __all__ = [
     "VersionGoneError",
     "VersionMissingError",
 ]
-__version__ = "6.2.0"
+__version__ = "7.1.0"

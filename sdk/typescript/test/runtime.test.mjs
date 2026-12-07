@@ -1,4 +1,4 @@
-// The runtime client against a local rrotor's fixtures (contract/runtime-fixtures.json, written from rrotor's code):
+// The runtime client against a rrotor's fixtures (contract/runtime-fixtures.json, written from rrotor's code):
 // every request as rrotor expects it, every refusal its typed RrotorError; reads sent again while rrotor is
 // unreachable, writes never. No network: a fake transport answers.
 import assert from "node:assert/strict";
@@ -11,7 +11,6 @@ import {
   Ada,
   AdaError,
   CliDeniedError,
-  DEFAULT_RUNTIME_URL,
   LocalOnlyError,
   ManifestError,
   NoHeadError,
@@ -23,13 +22,14 @@ import {
   RunStateError,
   Runtime,
   ScheduleMissingError,
+  VISIBILITIES,
 } from "../dist/index.js";
 
 const contract = JSON.parse(readFileSync(new URL("../../../contract/runtime.json", import.meta.url), "utf8"));
 const fixtures = JSON.parse(readFileSync(new URL("../../../contract/runtime-fixtures.json", import.meta.url), "utf8"));
 const byName = (name) => fixtures.cases.find((c) => c.name === name);
 const answered = (name) => [byName(name).response.status, byName(name).response.body];
-const URL_ = "http://127.0.0.1:7777";
+const URL_ = "http://rrotor.test:7777";
 const TOKEN = "local-token-test";
 
 function fakeClock() {
@@ -63,16 +63,15 @@ test("the fixtures name only codes the contract lists, and the Ada contract is a
     assert.ok(contract[c.schema], c.name);
     if (c.response.status >= 400) assert.ok(contract.codes.includes(c.response.body.error.code), c.name);
   }
-  assert.equal(DEFAULT_RUNTIME_URL, URL_);
 });
 
 test("no token anywhere is said plainly, at the first call", async () => {
-  const rt = new Runtime({ transport: async () => assert.fail("no request without a token"), tokenFile: join(tmpdir(), "no-such-rrotor-token") });
-  await assert.rejects(rt.programs(), (e) => e instanceof RrotorError && e.code === "E_CONFIG" && /rrotor skill/.test(e.message));
+  const rt = new Runtime({ url: URL_, transport: async () => assert.fail("no request without a token"), tokenFile: join(tmpdir(), "no-such-rrotor-token") });
+  await assert.rejects(rt.programs(), (e) => e instanceof RrotorError && e.code === "E_CONFIG" && /RROTOR_TOKEN/.test(e.message));
   const dir = mkdtempSync(join(tmpdir(), "rrotor-token-"));
   writeFileSync(join(dir, "token"), "from-the-file\n");
   const seen = [];
-  const kept = new Runtime({ tokenFile: join(dir, "token"), transport: async (m, u, h) => (seen.push(h.authorization), { status: 200, body: '{"programs": []}' }) });
+  const kept = new Runtime({ url: URL_, tokenFile: join(dir, "token"), transport: async (m, u, h) => (seen.push(h.authorization), { status: 200, body: '{"programs": []}' }) });
   assert.deepEqual(await kept.programs(), []);
   assert.deepEqual(seen, ["Bearer from-the-file"]);
 });
@@ -228,7 +227,8 @@ test("the logs are read once, or followed from the cursor, waiting only when non
   const lines = [];
   for await (const line of once.rt.logs({ program: "sales_sync", level: "info" })) lines.push(line);
   asked(once.calls[0], "the logs");
-  assert.deepEqual([lines.map((x) => x.seq), lines[0].origin], [[41, 42], "chris@glyphh.ai"]);
+  assert.deepEqual([lines.map((x) => x.seq), lines[0].initiator.id], [[41, 42], "key:9f2c41d07ab3"]);
+  assert.deepEqual([lines[1].kind, "level" in lines[1]], ["run.end", false]); // an audit event, as rrotor keeps it
   const { slept, clock } = fakeClock();
   const { rt, calls } = runtime([answered("the logs"), answered("the logs after a cursor, none yet"), answered("the logs after a cursor")], { clock });
   const got = [];
@@ -242,6 +242,14 @@ test("the logs are read once, or followed from the cursor, waiting only when non
   const all = runtime([[200, { lines: [], next: 7 }]]);
   for await (const _ of all.rt.logs({ since: 7, limit: 5, stream: "audit", run: "r-1", origin: "o" })) assert.fail("no line");
   assert.equal(all.calls[0].path, "/v1/logs?limit=5&stream=audit&run=r-1&origin=o&since=7");
+  // A follow's limit is its first read's alone: after it, every line past the cursor, a thousand at a time.
+  const burst = runtime([[200, { lines: [{ seq: 9, stream: "run" }], next: 9 }], [200, { lines: [{ seq: 10, stream: "run" }], next: 10 }]]);
+  const seen = [];
+  for await (const line of burst.rt.logs({ follow: true, limit: 1 })) {
+    seen.push(line.seq);
+    if (seen.length === 2) break;
+  }
+  assert.deepEqual([seen, burst.calls.map((c) => c.path)], [[9, 10], ["/v1/logs?limit=1", "/v1/logs?limit=1000&since=9"]]);
 });
 
 test("a rrotor without the tail is refused at once, and Rrotor is Runtime", async () => {
@@ -250,6 +258,33 @@ test("a rrotor without the tail is refused at once, and Rrotor is Runtime", asyn
   await assert.rejects(async () => { for await (const _ of rt.logs({ follow: true })) assert.fail("no line"); }, (e) => e instanceof RrotorError && e.code === "E_LOGS_OFF");
   asked(calls[0], "the tail off");
   assert.deepEqual([slept, calls.length, Rrotor], [[], 1, Runtime]);
+});
+
+test("the visibility is read, and set by the admin alone", async () => {
+  const { rt, calls } = runtime([
+    answered("the visibility"),
+    answered("the visibility set"),
+    answered("the visibility set by a caller"),
+    answered("the visibility set with no link to Glyphh"),
+    answered("the visibility set on a local rrotor"),
+  ]);
+  assert.equal(await rt.visibility(), "private");
+  asked(calls[0], "the visibility");
+  assert.equal(await rt.setVisibility("public"), "public");
+  asked(calls[1], "the visibility set");
+  assert.deepEqual(calls[1].body, { visibility: "public" });
+  for (const [name, code, status] of [
+    ["the visibility set by a caller", "E_ADMIN", 403],
+    ["the visibility set with no link to Glyphh", "E_LINK_OFFLINE", 409],
+    ["the visibility set on a local rrotor", "E_NOT_SELF_HOSTED", 400],
+  ]) {
+    await assert.rejects(rt.setVisibility("public"), (e) => e instanceof RrotorError && e.code === code && e.status === status);
+    asked(calls.at(-1), name);
+  }
+  assert.equal(calls.length, 5);
+  await assert.rejects(rt.setVisibility("Public"), (e) => e instanceof RrotorError && e.code === "E_BAD_REQUEST");
+  assert.equal(calls.length, 5);
+  assert.deepEqual(VISIBILITIES, ["private", "public"]);
 });
 
 for (const [name, error] of [
@@ -283,7 +318,7 @@ test("rrotor unreachable: a read is sent again, a write never", async () => {
   assert.equal(read.calls.length, 2);
   assert.equal(slept.length, 1);
   const write = runtime([new Error("ECONNREFUSED")], { clock });
-  await assert.rejects(write.rt.call("daily_sales"), (e) => e.code === "E_UNREACHABLE" && /127\.0\.0\.1:7777/.test(e.message));
+  await assert.rejects(write.rt.call("daily_sales"), (e) => e.code === "E_UNREACHABLE" && e.message.includes(URL_));
   assert.equal(write.calls.length, 1);
   const odd = runtime([[500, "not json"]], { clock });
   await assert.rejects(odd.rt.call("daily_sales"), (e) => e.message === "rrotor answered 500");
@@ -302,7 +337,7 @@ test("a cluster's no head is waited out and its seq sent back", async () => {
   await assert.rejects(spent.rt.programs(), NoHeadError);
 });
 
-test("Ada Cloud is untouched beside it", async () => {
+test("the Ada client is untouched beside it", async () => {
   const ada = new Ada({ url: "https://ada.test", key: "glyphh_ak_test", transport: async () => ({ status: 200, body: '{"models": []}' }) });
   assert.deepEqual(await ada.models(), []);
 });

@@ -1,6 +1,6 @@
 """The checks of docs/checks.md, run on real Ada. Each takes `ada`, an async function (method, path, body) that
-calls Ada Cloud's API and answers its JSON, so the same code runs against any Ada: `run.py` gives it one for your
-own account. Only train rows of the corpus are read. No model other than Ada is used anywhere."""
+calls Ada's API and answers its JSON, so the same code runs against any Ada: `run.py` gives it one for your
+own Ada. Only train rows of the corpus are read. No model other than Ada is used anywhere."""
 
 import asyncio
 import hashlib
