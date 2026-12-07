@@ -1,43 +1,24 @@
-/** The sign-in state the panels draw. The device code stays in session memory. */
-export type AuthState =
-  | { status: 'out'; error?: string }
-  | {
-      status: 'pending'
-      device_code: string
-      user_code: string
-      verification_uri: string
-      verification_uri_complete: string
-      interval: number
-      expires_at: number
-      opened: boolean
-    }
-  | { status: 'in'; install_id: string }
+/** A rrotor's address and where it came from: RROTOR_URL, or the path of the file the installer wrote. */
+export type RrotorAddress = { url: string; from: string }
 
-export type GlyphhSection = 'account' | 'org' | 'plan' | 'billing' | 'apps'
+/** The rrotor as last looked at: no address set, a value that is not an address, not answering, answering but
+ *  not taking the call (a wrong token, or none to send), or up with its version. */
+export type RrotorStatus =
+  | { state: 'unset' }
+  | { state: 'bad'; why: string }
+  | { state: 'down'; url: string; from: string }
+  | { state: 'refused'; url: string; from: string; why: string }
+  | { state: 'up'; url: string; from: string; version: string }
 
-/** The panel's last word: what an action did or why not, and a page to open. */
+/** The panel's last word: what a command did or why not, and a page to open. */
 export type GlyphhNote = { text: string; isError: boolean; link?: string }
-
-/** The Apps section's place in the catalogue: the search, the page, the view
- *  (a reviewer's `draft` and `rejected` beside `approved`), the type shown
- *  (one of page, dashboard, doc, diagram, deck, design; '' for all), the count
- *  the server gave, and the card whose rejection waits for a reason. */
-export type AppsView = { q: string; page: number; state: string; type: string; total: number; rejecting: string | null }
-
-/** A JSON object the server answered, kept as it came. */
-export type Json = { [key: string]: unknown }
 
 declare module 'claude-code' {
   interface PluginState {
     glyphh: {
-      /** Glyphh account panels: sign-in, the open section, what the server said. */
-      auth: AuthState
-      section: GlyphhSection
-      me: Json | null
-      lists: Record<string, Json[]>
+      /** The person's rrotor as /glyphh or Refresh last found it; null before either. */
+      rrotor: RrotorStatus | null
       note: GlyphhNote | null
-      inviteLink: string | null
-      apps: AppsView
     }
   }
 }

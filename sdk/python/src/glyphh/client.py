@@ -1,5 +1,5 @@
-"""The client: Ada Cloud at https://ada.glyphh.ai and an API key; every call is one request to Ada's API (a job-backed
-call, one request and then its job's progress)."""
+"""The client: the Ada models a rrotor you host keeps, at the address you give it, with an API key; every call is one
+request to Ada's API (a job-backed call, one request and then its job's progress)."""
 
 from __future__ import annotations
 
@@ -24,13 +24,14 @@ from .errors import (
     AdaTimeoutError,
     ClientTooOldError,
     JobFailedError,
+    ConfigError,
     ReadOnlyError,
     error,
 )
-from .credentials import read_key
+from .credentials import read_key, read_url
 
-#: Where Ada answers. GLYPHH_ADA_URL (or 3.0's GLYPHH_RUNTIME_URL) moves it, e.g. to a local server under test.
-DEFAULT_URL = "https://ada.glyphh.ai"
+#: The environment variables `Ada` reads a rrotor's address from, first set first. There is no default address.
+URL_ENV = ("RROTOR_URL", "GLYPHH_ADA_URL", "GLYPHH_RUNTIME_URL")
 #: The contract (contract/contract.json) this SDK speaks. A server that speaks a newer one (its Glyphh-Contract
 #: header, or /v1/ada's `contract`) is refused with ClientTooOldError, asking for the SDK to be upgraded.
 SUPPORTED_CONTRACT = 5
@@ -76,7 +77,7 @@ _sleep, _now = time.sleep, time.monotonic  # the tests' seams
 @dataclass(frozen=True)
 class Result:
     """What a run answered (`POST /v1/runs`, SDK 3.0's call shape): its status, and its data (the function's answer
-    when done; why, when failed). Ada Cloud answers every run at once, `done`."""
+    when done; why, when failed). A model's run is answered at once, `done`."""
 
     run_id: str
     model: str
@@ -94,7 +95,7 @@ class Result:
 
     @property
     def waiting(self) -> bool:
-        """The run asks: `needs_input` or `needs_approval` (a self-hosted runtime's; the cloud answers `ask`)."""
+        """The run asks: `needs_input` or `needs_approval` (a program's run; a model's decision says `ask`)."""
         return self.status in WAITING
 
     @property
@@ -103,8 +104,7 @@ class Result:
 
     @property
     def limit_exceeded(self) -> bool:
-        """A self-hosted runtime's: done but indexed nothing, the store at its licence's cap. The cloud refuses with
-        `LimitError` instead."""
+        """A rrotor before 0.11.0's: done but indexed nothing, its store at a cap. A rrotor caps nothing now."""
         return self.done and isinstance(self.data, dict) and self.data.get("status") == "limit_exceeded"
 
     @classmethod
@@ -296,7 +296,7 @@ class AdaVersion:
     """One Ada version (`GET /v1/ada`): its `name` (ada-1-0, ada-1-1-beta), the kernel release it is, its `status`
     (stable, beta, deprecated, retired), whether a beta is still `open` to new models, its dates (`released`,
     `deprecated`, `ends`), whether it `changes_answers` against the version before it, other names that resolve to it
-    (`aliases`), its `summary` and release `notes`, and how many of the org's `models` run it."""
+    (`aliases`), its `summary` and release `notes`, and how many of the rrotor's `models` run it."""
 
     name: str
     kernel: str
@@ -379,7 +379,7 @@ def _too_old(contract: Any) -> Optional[ClientTooOldError]:
         return None
     return ClientTooOldError(
         "E_CLIENT_TOO_OLD",
-        f"Ada Cloud speaks contract {n}; this glyphh SDK speaks contract {SUPPORTED_CONTRACT}. Upgrade it: "
+        f"The rrotor speaks contract {n}; this glyphh SDK speaks contract {SUPPORTED_CONTRACT}. Upgrade it: "
         "pip install -U glyphh.",
         0,
         {"contract": n, "supported": SUPPORTED_CONTRACT},
@@ -445,7 +445,7 @@ def _count(value: Any) -> Optional[int]:
 
 @dataclass(frozen=True)
 class Held:
-    """The precedents the org's models hold together, against the plan's (`max` None: by contract, no cap)."""
+    """The precedents the rrotor's models hold together (`max` None: no cap, which is what a rrotor answers)."""
 
     used: int
     max: Optional[int]
@@ -453,9 +453,9 @@ class Held:
 
 @dataclass(frozen=True)
 class Requests:
-    """The org's requests this month (reads: decide, query, probabilities, facts; a decide of several outputs once per
-    output) against the plan's month (`max` None: by contract). `overage`: past the month the reads go on, metered
-    (Basic, Pro, Team), `over` of them so far; else (Free) they are refused, LimitError `requests`, until `resets_at`."""
+    """The reads this month (decide, query, probabilities, facts; a decide of several outputs once per output). A
+    rrotor counts them and caps none: `max` None, `over` 0 and `overage` False, the contract's fields as it answers
+    them."""
 
     used: int
     max: Optional[int]
@@ -465,9 +465,9 @@ class Requests:
 
 @dataclass(frozen=True)
 class Usage:
-    """`GET /v1/usage`: what the org uses of Ada Cloud against its plan, in the calendar `month` counted (YYYY-MM,
-    UTC), which starts again on `resets_at` (YYYY-MM-DD): its live `models`, the `precedents` they hold, its
-    `requests`, and the calls a second the plan allows (`requests_per_second`, None: by contract). Reads as the
+    """`GET /v1/usage`: what the rrotor's models hold and were asked, in the calendar `month` counted (YYYY-MM, UTC),
+    which starts again on `resets_at` (YYYY-MM-DD): its live `models`, the `precedents` they hold and its `requests`.
+    A rrotor has no plans: `plan` is `"rrotor"` and every cap (`max`, `requests_per_second`) None. Reads as the
     answer's dict too (`usage["plan"]`)."""
 
     plan: str
@@ -484,7 +484,7 @@ class Usage:
 
     @property
     def ada(self) -> Optional["AdaVersions"]:
-        """The org's Ada versions (contract 5): each with the org's models on it, and the latest stable."""
+        """The rrotor's Ada versions (contract 5): each with the models on it, and the latest stable."""
         found = self.data.get("ada")
         return AdaVersions.of(found) if isinstance(found, Mapping) else None
 
@@ -589,9 +589,9 @@ def _drop_none(**values: Any) -> Dict[str, Any]:
 
 
 class Ada:
-    """Ada Cloud, for one API key.
+    """The Ada models of a rrotor you host, for one API key.
 
-        ada = Ada()                                    # GLYPHH_API_KEY from the environment; https://ada.glyphh.ai
+        ada = Ada()                                    # RROTOR_URL and GLYPHH_API_KEY from the environment
         d = ada.decide("tickets", {"ticket": {...}})
         if d.ask: send_to_a_person(d)                  # d.outcome is the best guess, for them to see
         else: act(d.outcome)
@@ -602,6 +602,11 @@ class Ada:
     Every model runs an Ada version (`ada.versions()` lists them; `create_model(..., ada=)`, `Model.upgrade`); a model
     on a deprecated version, or just moved off a retired one, warns `AdaDeprecationWarning` once per client. A server
     that speaks a newer contract than `SUPPORTED_CONTRACT` is refused with `ClientTooOldError`: upgrade the SDK.
+
+    The address has no default: `url`, else RROTOR_URL (GLYPHH_ADA_URL and GLYPHH_RUNTIME_URL are read too), else the
+    one `glyphh login --url` kept for this machine; with none, `ConfigError`. The key is `key`, else GLYPHH_API_KEY,
+    else the one `glyphh login` kept: `glyphh_ak_` and then a credential the rrotor takes (a runtime key, or a local
+    rrotor's local token).
     """
 
     def __init__(
@@ -613,16 +618,24 @@ class Ada:
         retry_deadline: float = RETRY_DEADLINE,
         read_your_writes: bool = True,
     ) -> None:
-        found = url or os.environ.get("GLYPHH_ADA_URL") or os.environ.get("GLYPHH_RUNTIME_URL") or DEFAULT_URL
+        found = (url or next((os.environ[n] for n in URL_ENV if os.environ.get(n)), "") or read_url() or "").strip()
+        if not found:  # never a default: the rrotor is the person's own, wherever they host it
+            raise ConfigError(
+                "E_CONFIG",
+                "A rrotor's address is needed, and there is no default: give Ada(url=...), set RROTOR_URL "
+                "(GLYPHH_ADA_URL and GLYPHH_RUNTIME_URL are read too), or keep it for this machine with "
+                "`glyphh login --url <your rrotor's address>`.",
+            )
         self.url = found.rstrip("/")
         self.key = key or os.environ.get("GLYPHH_API_KEY") or os.environ.get("GLYPHH_RUNTIME_KEY") or ""
         if not self.key:  # the key `glyphh login` kept for this machine
             self.key = read_key() or ""
         if not self.key:
-            raise AdaError(
+            raise ConfigError(
                 "E_CONFIG",
-                "An API key is needed: set GLYPHH_API_KEY, or keep one for this machine with `glyphh login` (make one "
-                "on the platform's API Keys page, or ask Claude through the Glyphh connector).",
+                "An API key is needed: set GLYPHH_API_KEY, or keep one for this machine with `glyphh login --url "
+                "<your rrotor's address>`. A key is glyphh_ak_ and then a credential the rrotor takes: a runtime "
+                "key, or a local rrotor's local token.",
             )
         self._send = transport or _urllib
         self.retry_deadline, self.read_your_writes = retry_deadline, read_your_writes
@@ -633,7 +646,7 @@ class Ada:
 
     @property
     def cluster_seq(self) -> int:
-        """A self-hosted cluster's highest `Rrotor-Cluster-Seq` answered (0: none; always 0 against the cloud)."""
+        """A cluster's highest `Rrotor-Cluster-Seq` answered (0: none, or a standalone rrotor)."""
         return self._seq
 
     # the wire
@@ -668,7 +681,7 @@ class Ada:
                 attempt += 1
 
     def _write(self, method: str, path: str, body: Optional[Mapping[str, Any]] = None, key: Optional[str] = None) -> Any:
-        """A write to the cloud: it carries an Idempotency-Key (the caller's, or a new one), so it is made once."""
+        """A write: it carries an Idempotency-Key (the caller's, or a new one), so it is made once."""
         return self._call(method, path, body, idempotency_key=key or uuid.uuid4().hex)
 
     def _exchange(
@@ -714,7 +727,7 @@ class Ada:
     # models
 
     def models(self) -> List[ModelInfo]:
-        """The org's models: each one's name, active version, how many precedents it holds and its `ada`."""
+        """The rrotor's models: each one's name, active version, how many precedents it holds and its `ada`."""
         return [ModelInfo(m) for m in self._call("GET", "/v1/models")["models"]]
 
     def model(self, name: str) -> "Model":
@@ -728,7 +741,7 @@ class Ada:
         ada: Optional[str] = None,
         idempotency_key: Optional[str] = None,
     ) -> "Model":
-        """A model from its JSON spec, checked by the kernel and the cloud's bounds: version 1, empty. Its name is
+        """A model from its JSON spec, checked by the kernel and the rrotor's bounds: version 1, empty. Its name is
         lower case letters, digits and `_ . -`, at most 63. `ada`: the Ada version it runs (`ada.versions()`); None,
         the latest stable. A beta only by its name; a deprecated, retired, unknown or closed one is refused
         (`AdaVersionError`). `Model.created` is the answer, a `ModelInfo`."""
@@ -779,7 +792,7 @@ class Ada:
         `{model, role: "layer.segment.role", fixed?: {role: value}, output?}`: the value the beam holds is placed in
         `role`, `fixed` beside it, and its mass passed on by the model's calibrated probabilities. `width` (default
         10) keeps that many heaviest values between hops; `values` with `miss` (0..1) lets the chain pass through a
-        model that does not know. A read: one read per hop against the plan's month."""
+        model that does not know. A read: one per hop in the month's count."""
         body = _drop_none(
             start=start,
             hops=[dict(h) for h in hops],
@@ -851,26 +864,26 @@ class Ada:
         return content
 
     def usage(self) -> Usage:
-        """What the org uses of Ada Cloud against its plan: its models, the precedents they hold, and its requests
-        this calendar month (UTC), with when they start again and the calls a second the plan allows."""
+        """What the rrotor's models hold and were asked: its models, the precedents they hold, and the reads this
+        calendar month (UTC), with when the count starts again. A rrotor has no plans and caps nothing."""
         return Usage.of(self._call("GET", "/v1/usage"))
 
-    # SDK 3.0's calls for a self-hosted runtime: the cloud keeps no runs and deploys no repos
+    # SDK 3.0's calls: a rrotor's Ada API keeps no runs of a model and deploys no repos (programs do: `Runtime`)
 
     def deploy(self, repo: str, commit: str, token: Optional[str] = None) -> Dict[str, Any]:
-        """A self-hosted runtime's: a commit of a model's GitHub repo as its next version. The cloud has no deploys:
-        a model is its spec (`create_model`, `Model.set_spec`)."""
+        """SDK 3.0's: a commit of a model's GitHub repo as its next version. A rrotor has no such route: a model is
+        its spec (`create_model`, `Model.set_spec`), and a program is deployed with `Runtime.deploy`."""
         return dict(self._call("POST", "/v1/models/deploy", _drop_none(repo=repo, commit=commit, token=token)))
 
     def run(self, run_id: str) -> Dict[str, Any]:
-        """A self-hosted runtime's run. The cloud answers every run at once and keeps none (E_RUN_MISSING)."""
+        """A run by its id. A model's run is answered at once and not kept (E_RUN_MISSING); a program's is."""
         return dict(self._call("GET", f"/v1/runs/{_quote(run_id)}"))
 
     def log(self, run_id: str) -> List[Any]:
         return list(self._call("GET", f"/v1/runs/{_quote(run_id)}/log")["lines"])
 
     def resume(self, run_id: str, answer: Any) -> Result:
-        """A self-hosted runtime's run that waits. The cloud never waits: a decision says `ask` instead."""
+        """A program's run that waits (`Runtime.resume`). A model's never waits: a decision says `ask` instead."""
         return _result(self._call("POST", f"/v1/runs/{_quote(run_id)}/continue", {"answer": answer}))
 
     def cancel(self, run_id: str) -> Result:
@@ -878,14 +891,14 @@ class Ada:
 
 
 class AdaReleases:
-    """Ada's versions, as `client.ada`: `versions()` lists every one the cloud keeps, newest first."""
+    """Ada's versions, as `client.ada`: `versions()` lists every one the rrotor runs, newest first."""
 
     def __init__(self, client: Ada) -> None:
         self._client = client
 
     def versions(self) -> AdaVersions:
-        """`GET /v1/ada`: every Ada version (name, status, dates, whether it changes answers, notes, the org's models
-        on it) and the latest stable. A server of a newer contract than the SDK's: `ClientTooOldError`."""
+        """`GET /v1/ada`: every Ada version (name, status, dates, whether it changes answers, notes, the models on
+        it) and the latest stable. A rrotor runs one, the kernel its image was built with. A server of a newer contract than the SDK's: `ClientTooOldError`."""
         body = self._client._call("GET", "/v1/ada")
         too_old = _too_old(body.get("contract"))
         if too_old is not None:
@@ -898,8 +911,8 @@ class AdaReleases:
 
 
 class Model:
-    """One model of the org. SDK 3.0's calls (`call`, `record`, `query`, `facts`, `probabilities`, `learn`) answer a
-    `Result` as they did; the rest are the cloud's own. `model.ada` is the client; the Ada version a model runs is
+    """One model of the rrotor. SDK 3.0's calls (`call`, `record`, `query`, `facts`, `probabilities`, `learn`) answer
+    a `Result` as they did; the rest are the contract's own routes. `model.ada` is the client; the Ada version a model runs is
     `model.info().ada`, and each version's `model.versions()[i].ada`."""
 
     def __init__(self, ada: Ada, name: str, created: Optional[Mapping[str, Any]] = None) -> None:
@@ -999,7 +1012,8 @@ class Model:
         serves: {version, active, job, ada, from}. Waited for unless `wait=False`; when its job is done the new
         version is active (`active` True). Backtest first (`backtest(ada=...)`) and pass its job's id as `backtest`;
         roll back with `activate(<the version before>)`. The Ada it runs already: `NoChangeError`; a deprecated,
-        retired, unknown or closed one: `AdaVersionError`."""
+        retired, unknown or closed one: `AdaVersionError`. A rrotor runs one Ada version, its image's, so it answers
+        one of those two: a new kernel comes with a new image."""
         body = _drop_none(ada=ada, note=note, backtest=backtest)
         made = self.ada._write("POST", self._path("/upgrade"), body, idempotency_key)
         out = self._change(made, wait, timeout, on_progress)
@@ -1127,8 +1141,8 @@ class Model:
         (a header names a role's path, `outcome` or `outcome.<output>`; `mapping` maps other headers, None skips
         one), `ada_sqlite` (a kernel store), or a model's own export (a zip, as jsonl). The format is read from the
         file's extension when not given. The file goes to a one-hour signed upload link, then the import runs; rows
-        the spec refuses are named in the result and the rest go in. `partial`: past the plan's cap, record up to
-        it. `learn`: learn and calibrate once at the end."""
+        the spec refuses are named in the result and the rest go in. `partial`: taken, and changes nothing on a rrotor,
+        which has no cap to stop at. `learn`: learn and calibrate once at the end."""
         if isinstance(source, (bytes, bytearray)):
             content = bytes(source)
             if format is None:

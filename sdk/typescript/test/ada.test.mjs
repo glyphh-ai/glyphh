@@ -1,4 +1,4 @@
-// The client against the contract's fixtures (contract/fixtures.json, as a real Ada Cloud answered them): every
+// The client against the contract's fixtures (contract/fixtures.json, answers recorded from a real Ada API): every
 // request as Ada expects it, every answer read right, every refusal its typed AdaError; jobs waited for with their
 // progress; what may be sent again, sent again, and nothing else.
 import assert from "node:assert/strict";
@@ -12,7 +12,6 @@ import {
   AdaTimeoutError,
   AuthError,
   BusyError,
-  DEFAULT_URL,
   FewRolesError,
   HeadLostError,
   JobFailedError,
@@ -452,12 +451,11 @@ test("3.0's calls name their functions, and a long learn is waited for", async (
   assert.deepEqual(l.calls[0].body.inputs, { sample: 50 });
 });
 
-test("the URL defaults to Ada Cloud, and the key comes from the environment", async () => {
-  for (const name of ["GLYPHH_ADA_URL", "GLYPHH_RUNTIME_URL", "GLYPHH_API_KEY", "GLYPHH_RUNTIME_KEY"]) delete process.env[name];
-  assert.throws(() => new Ada(), (e) => e.code === "E_CONFIG" && /GLYPHH_API_KEY/.test(e.message));
+test("the key comes from the environment, and so may the address", async () => {
+  for (const name of ["GLYPHH_ADA_URL", "GLYPHH_RUNTIME_URL", "RROTOR_URL", "GLYPHH_API_KEY", "GLYPHH_RUNTIME_KEY"]) delete process.env[name];
+  assert.throws(() => new Ada({ url: URL_ }), (e) => e.code === "E_CONFIG" && /GLYPHH_API_KEY/.test(e.message));
   process.env.GLYPHH_RUNTIME_KEY = "glyphh_rk_old";
-  assert.equal(new Ada().url, DEFAULT_URL);
-  assert.equal(DEFAULT_URL, "https://ada.glyphh.ai");
+  assert.equal(new Ada({ url: URL_ }).url, URL_);
   process.env.GLYPHH_API_KEY = "glyphh_ak_env";
   process.env.GLYPHH_RUNTIME_URL = "https://old.example/";
   assert.equal(new Ada().url, "https://old.example");
@@ -485,7 +483,7 @@ test("a rate refusal without the header waits as its body says", async () => {
   assert.deepEqual(slept, [2]);
 });
 
-// a self-hosted cluster's refusals and read-your-writes, kept from 3.1 (nothing of them reaches the cloud)
+// a self-hosted cluster's refusals and read-your-writes, kept from 3.1 (a standalone rrotor sends none of them)
 
 const NO_HEAD = [503, { error: { code: "E_NO_HEAD", message: "The cluster has no head." } }, { "Retry-After": "2" }];
 const DONE = { run_id: "r1", model: "incidents", version: 1, function: "record", status: "done", data: { id: "a1" }, step: null, prompt: null, seconds: 0.1 };

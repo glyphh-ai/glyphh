@@ -1,4 +1,4 @@
-// The runtime client against a local rrotor's fixtures (contract/runtime-fixtures.json, written from rrotor's code):
+// The runtime client against a rrotor's fixtures (contract/runtime-fixtures.json, written from rrotor's code):
 // every request as rrotor expects it, every refusal its typed RrotorError; reads sent again while rrotor is
 // unreachable, writes never. No network: a fake transport answers.
 import assert from "node:assert/strict";
@@ -11,7 +11,6 @@ import {
   Ada,
   AdaError,
   CliDeniedError,
-  DEFAULT_RUNTIME_URL,
   LocalOnlyError,
   ManifestError,
   NoHeadError,
@@ -29,7 +28,7 @@ const contract = JSON.parse(readFileSync(new URL("../../../contract/runtime.json
 const fixtures = JSON.parse(readFileSync(new URL("../../../contract/runtime-fixtures.json", import.meta.url), "utf8"));
 const byName = (name) => fixtures.cases.find((c) => c.name === name);
 const answered = (name) => [byName(name).response.status, byName(name).response.body];
-const URL_ = "http://127.0.0.1:7777";
+const URL_ = "http://rrotor.test:7777";
 const TOKEN = "local-token-test";
 
 function fakeClock() {
@@ -63,16 +62,15 @@ test("the fixtures name only codes the contract lists, and the Ada contract is a
     assert.ok(contract[c.schema], c.name);
     if (c.response.status >= 400) assert.ok(contract.codes.includes(c.response.body.error.code), c.name);
   }
-  assert.equal(DEFAULT_RUNTIME_URL, URL_);
 });
 
 test("no token anywhere is said plainly, at the first call", async () => {
-  const rt = new Runtime({ transport: async () => assert.fail("no request without a token"), tokenFile: join(tmpdir(), "no-such-rrotor-token") });
-  await assert.rejects(rt.programs(), (e) => e instanceof RrotorError && e.code === "E_CONFIG" && /rrotor skill/.test(e.message));
+  const rt = new Runtime({ url: URL_, transport: async () => assert.fail("no request without a token"), tokenFile: join(tmpdir(), "no-such-rrotor-token") });
+  await assert.rejects(rt.programs(), (e) => e instanceof RrotorError && e.code === "E_CONFIG" && /RROTOR_TOKEN/.test(e.message));
   const dir = mkdtempSync(join(tmpdir(), "rrotor-token-"));
   writeFileSync(join(dir, "token"), "from-the-file\n");
   const seen = [];
-  const kept = new Runtime({ tokenFile: join(dir, "token"), transport: async (m, u, h) => (seen.push(h.authorization), { status: 200, body: '{"programs": []}' }) });
+  const kept = new Runtime({ url: URL_, tokenFile: join(dir, "token"), transport: async (m, u, h) => (seen.push(h.authorization), { status: 200, body: '{"programs": []}' }) });
   assert.deepEqual(await kept.programs(), []);
   assert.deepEqual(seen, ["Bearer from-the-file"]);
 });
@@ -281,7 +279,7 @@ test("rrotor unreachable: a read is sent again, a write never", async () => {
   assert.equal(read.calls.length, 2);
   assert.equal(slept.length, 1);
   const write = runtime([new Error("ECONNREFUSED")], { clock });
-  await assert.rejects(write.rt.call("daily_sales"), (e) => e.code === "E_UNREACHABLE" && /127\.0\.0\.1:7777/.test(e.message));
+  await assert.rejects(write.rt.call("daily_sales"), (e) => e.code === "E_UNREACHABLE" && e.message.includes(URL_));
   assert.equal(write.calls.length, 1);
   const odd = runtime([[500, "not json"]], { clock });
   await assert.rejects(odd.rt.call("daily_sales"), (e) => e.message === "rrotor answered 500");
@@ -300,7 +298,7 @@ test("a cluster's no head is waited out and its seq sent back", async () => {
   await assert.rejects(spent.rt.programs(), NoHeadError);
 });
 
-test("Ada Cloud is untouched beside it", async () => {
+test("the Ada client is untouched beside it", async () => {
   const ada = new Ada({ url: "https://ada.test", key: "glyphh_ak_test", transport: async () => ({ status: 200, body: '{"models": []}' }) });
   assert.deepEqual(await ada.models(), []);
 });

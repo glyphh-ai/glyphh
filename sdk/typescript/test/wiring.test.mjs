@@ -1,6 +1,6 @@
 // Wiring programs and Ada models into an application: a rrotor's programs (call, continue, status, log, and waiting
-// for a run to end), and Ada models through one client whether a rrotor hosts them (`runtime.ada`) or Glyphh does
-// (`new Ada()`, at https://ada.glyphh.ai). No network: a fake transport answers.
+// for a run to end), and its Ada models through one client, reached from the Runtime (`runtime.ada`) or by the
+// rrotor's address and a key (`new Ada({ url, key })`). No network: a fake transport answers.
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Ada, ModelMissingError, RrotorError, Runtime } from "../dist/index.js";
 
-const RROTOR = "https://spike.glyphh.app";
-const CLOUD = "https://ada.glyphh.ai";
+const RROTOR = "https://rrotor.example.com";
+const OTHER = "https://other.example.com";
 
 function fake(answers) {
   const calls = [];
@@ -36,7 +36,7 @@ const statusBody = (status, result) => ({
   created_at: "2026-12-03T10:00:00Z", updated_at: "2026-12-03T10:00:05Z", ended_at: null, seconds: 1.5, result,
 });
 
-test("a web app calls a program on a hosted rrotor and waits for it", async () => {
+test("a web app calls a program on a rrotor and waits for it", async () => {
   const { transport, calls } = fake([
     [200, { programs: [{ name: "refunds", kind: "program", active: 3, functions: { start: {} }, versions: [] }] }],
     [200, runBody("needs_approval", null, "pay", "Refund $42 to order 1042?")],
@@ -46,7 +46,7 @@ test("a web app calls a program on a hosted rrotor and waits for it", async () =
     [200, { run_id: "r-1", lines: [{ event: "started" }, { event: "done" }] }],
   ]);
   const { slept, clock } = fakeClock();
-  const rt = new Runtime({ url: `${RROTOR}/`, token: "a-sign-in-token", transport, clock });
+  const rt = new Runtime({ url: `${RROTOR}/`, token: "a-first-key", transport, clock });
   assert.deepEqual((await rt.programs()).map((p) => p.name), ["refunds"]);
   const run = await rt.call("refunds", "start", { order: "1042" });
   assert.equal(run.status, "needs_approval");
@@ -66,7 +66,7 @@ test("a web app calls a program on a hosted rrotor and waits for it", async () =
     `GET ${RROTOR}/v1/runs/r-1/log`,
   ]);
   assert.deepEqual(calls[1].body, { program: "refunds", function: "start", inputs: { order: "1042" } });
-  for (const c of calls) assert.equal(c.headers.authorization, "Bearer a-sign-in-token");
+  for (const c of calls) assert.equal(c.headers.authorization, "Bearer a-first-key");
   assert.deepEqual(slept, [0.25, 0.5]);
 });
 
@@ -113,15 +113,15 @@ const answers = () => [
   [200, { id: "p-9", output: "default", value: "deny" }],
 ];
 
-test("Ada models are the same calls on a rrotor and on Glyphh", async () => {
+test("Ada models are the same calls through a Runtime and through Ada", async () => {
   const onRrotor = fake(answers());
-  const onGlyphh = fake(answers());
+  const onOther = fake(answers());
   const rt = new Runtime({ url: RROTOR, token: "a-runtime-key", transport: onRrotor.transport });
   assert.equal(rt.ada, rt.ada);
   assert.equal(rt.ada.url, RROTOR);
-  const hosted = new Ada({ key: "glyphh_ak_test", transport: onGlyphh.transport });
-  assert.equal(hosted.url, CLOUD);
-  for (const [client, { calls }, token] of [[rt.ada, onRrotor, "a-runtime-key"], [hosted, onGlyphh, "glyphh_ak_test"]]) {
+  const direct = new Ada({ url: `${OTHER}/`, key: "glyphh_ak_test", transport: onOther.transport });
+  assert.equal(direct.url, OTHER);
+  for (const [client, { calls }, token] of [[rt.ada, onRrotor, "a-runtime-key"], [direct, onOther, "glyphh_ak_test"]]) {
     const models = await client.models();
     assert.deepEqual(models.map((m) => m.name), ["refunds"]);
     const decided = await client.decide("refunds", { order: { total: 42 } });
@@ -142,7 +142,7 @@ test("Ada models are the same calls on a rrotor and on Glyphh", async () => {
     ["POST", "/v1/models/refunds/grade", { id: "p-9", value: "deny" }],
   ];
   assert.deepEqual(strip(onRrotor.calls, RROTOR), want);
-  assert.deepEqual(strip(onGlyphh.calls, CLOUD), want);
+  assert.deepEqual(strip(onOther.calls, OTHER), want);
 });
 
 test("a rrotor's Ada sends the token the Runtime reads, and refuses as Ada does", async () => {

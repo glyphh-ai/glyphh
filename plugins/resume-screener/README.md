@@ -30,8 +30,8 @@ applications and on cases made for the purpose. Read [docs/checks.md](docs/check
 You also need:
 
 - your own Ada, wherever you run it (for example your [rrotor](https://github.com/glyphh-ai/rrotor)): Ada Cloud,
-  the service Glyphh ran, is shut down, and nothing here has a host built in. The skill reaches it through the
-  Glyphh connector in Claude (its `ada_*` tools); without the connector it uses the `glyphh` SDK instead
+  the service Glyphh ran, is shut down, and nothing here has a host built in. The skill reaches it through your
+  rrotor's MCP server in Claude (its `ada_*` tools); without those tools it uses the `glyphh` SDK instead
   (`pip install glyphh`, 5 or later, then `glyphh login --url <where your Ada answers>`, or set `GLYPHH_ADA_URL`
   and `GLYPHH_API_KEY`). With no address set, the scripts stop and say how to set it;
 - Python 3.11 or later with `pypdf` (`pip install pypdf`).
@@ -46,10 +46,10 @@ glyphh login --url https://ada.example.com     # where your Ada answers; or set 
 python plugins/resume-screener/skills/screen-application/scripts/seed.py
 ```
 
-It makes six models in your account, loads the examples that ship with the plugin, and runs Ada's learning. It
+It makes six models on your Ada, loads the examples that ship with the plugin, and runs Ada's learning. It
 takes a few minutes and can be run again safely.
 
-The models, all in your own account:
+The models, all on your own Ada:
 
 | Model | Decides | Starts with |
 |---|---|---|
@@ -76,9 +76,6 @@ In Claude, with the application's files at hand:
 
 Claude runs the steps in [the skill](skills/screen-application/SKILL.md) and answers with the verdict: real person,
 suspect or unsure, with what each signal found; then the fit; then one line on how it was written.
-
-When the Glyphh connector offers its `screener_verdict` tool, the verdict is also shown as a card, and you can
-answer on the card when Ada is unsure of a signal.
 
 Give it the email as an `.eml` file when you can. The timestamps are in the email's headers; a pasted email
 without them cannot be checked for timing, and the verdict says so.

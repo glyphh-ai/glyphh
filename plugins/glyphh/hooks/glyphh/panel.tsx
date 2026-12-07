@@ -1,43 +1,45 @@
-// The Glyphh panel: the section tabs with who is signed in, the last word
-// (what an action did, or why not), and the open section. Signed out, every
-// section is the sign-in.
-import type { AuthState, GlyphhNote, GlyphhSection } from '../../types'
-import { openSection } from './actions'
-import { Account } from './sections/account'
-import { Apps } from './sections/apps'
-import { Billing } from './sections/billing'
-import { Org } from './sections/org'
-import { Plan } from './sections/plan'
-import { SignIn } from './sections/signin'
-import { str, userOf } from './shape'
-import { shownSections } from './state'
-import { kit, linkOrText, type Ctx } from './ui'
+// The Glyphh panel: the person's rrotor. Its address and where the address
+// came from (or how to set one), whether it answers and its version, "update
+// to <pinned>" when it is older than the release this plugin pins, and the
+// last word (what a command did, or why not).
+import type { GlyphhNote, RrotorStatus } from '../../types'
+import { refresh, updateRrotor } from './actions'
+import type { Host } from './host'
+import { HOW_TO_SET, RROTOR_PINNED, isBehind } from './rrotor'
+import { kit, linkOrText, type Ctx, type RowProps } from './ui'
 
-async function sectionBody(ctx: Ctx, a: AuthState, open: GlyphhSection) {
-  if (a.status !== 'in') return SignIn(ctx, a)
-  switch (open) {
-    case 'account': return Account(ctx, a)
-    case 'org': return Org(ctx)
-    case 'plan': return Plan(ctx)
-    case 'billing': return Billing(ctx)
-    case 'apps': return ctx.rrotor ? Apps(ctx) : Account(ctx, a)
+/** The row that says where the rrotor stands. */
+function standing(gh: Host, s: Exclude<RrotorStatus, { state: 'unset' | 'bad' }>): RowProps {
+  if (s.state === 'down') return { key: 'rrotor-row', primary: 'Not answering', tone: 'error' }
+  if (s.state === 'refused') return { key: 'rrotor-row', primary: s.why, tone: 'warning' }
+  const behind = isBehind(s.version)
+  return {
+    key: 'rrotor-row',
+    primary: `Answering · rrotor ${s.version}`,
+    tone: 'success',
+    chip: behind ? { text: `Update to ${RROTOR_PINNED}`, tone: 'warning' } : undefined,
+    actions: behind ? [{ key: 'rrotor-update', label: 'update', onPress: () => updateRrotor(gh) }] : [],
   }
 }
 
-export async function Panel(ctx: Ctx, a: AuthState, open: GlyphhSection, said: GlyphhNote | null) {
-  const { gh } = ctx
+export function Panel(ctx: Ctx, gh: Host, s: RrotorStatus | null, said: GlyphhNote | null) {
   const { Box, Text } = ctx.ui
   const k = kit(ctx)
-  const who = a.status === 'in' ? `Signed in${ctx.me ? ` as ${str(userOf(ctx.me).email)}` : ''}` : 'Signed out'
-  const body = await sectionBody(ctx, a, open)
   return (
     <Box flexDirection="column" gap="md" paddingX={1} paddingY="xs">
-      <Box justifyContent="space-between" alignItems="center" gap={1}>
-        {k.Tabs(shownSections(!!ctx.rrotor).map(s => ({ key: `sec-${s.id}`, label: s.label, active: s.id === open || (s.id === 'account' && open === 'apps' && !ctx.rrotor), onPress: () => openSection(gh, s.id) })))}
-        <Text size="footnote" dimColor wrap="truncate-start">{who}</Text>
-      </Box>
+      {k.Head('rrotor', 'The rrotor you host: where it is, whether it answers, and its version.')}
       {said && k.Note('note', said.text, said.isError ? 'error' : 'success', said.link ? linkOrText(ctx.ui, 'note-link', said.link) : null)}
-      {body}
+      {s === null && <Text key="rrotor-unseen" size="footnote" dimColor>Not looked at yet: press Refresh, or run /glyphh.</Text>}
+      {s?.state === 'unset' && k.Note('rrotor-unset', HOW_TO_SET, 'warning')}
+      {s?.state === 'bad' && k.Note('rrotor-bad', s.why, 'error')}
+      {s && s.state !== 'unset' && s.state !== 'bad' && (
+        <Box flexDirection="column" gap="xs">
+          {k.Field('rrotor-url', 'Address', s.url)}
+          {k.Field('rrotor-from', 'From', s.from)}
+          {k.Row(standing(gh, s))}
+        </Box>
+      )}
+      {k.Buttons([{ key: 'rrotor-refresh', label: 'Refresh', onPress: () => refresh(gh) }])}
     </Box>
   )
 }

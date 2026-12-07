@@ -1,11 +1,14 @@
-// A Host in memory: files, a clock that moves when told, the browser pane's
-// tool, and the fake server for HTTP. What the account code sees of the world.
-import type { FsEntry, McpToolResult, RenderSurface } from 'claude-code'
-
+// A Host in memory: an environment, files in a map, the rrotor skill's script
+// answered, and the fake rrotor for HTTP. What the rrotor code sees of the world.
+import type { GlyphhNote, RrotorStatus } from '../types'
 import type { Host, Value } from '../hooks/glyphh/host'
-import { fakeServer } from './fake-server'
+import { fakeRrotor } from './fake-rrotor'
 
 export const HOME = '/home/t'
+/** Where the tests' rrotor answers: an address of a test's own, never one the plugin could have guessed. */
+export const ADDRESS = 'http://127.0.0.1:8123'
+export const URL_FILE = `${HOME}/.glyphh/rrotor/url`
+export const TOKEN_FILE = `${HOME}/.glyphh/rrotor/token`
 
 function value<T>(initial: T): Value<T> {
   let v = initial
@@ -17,117 +20,41 @@ function value<T>(initial: T): Value<T> {
   }
 }
 
-/** Lets started work run its course (it awaits only this fake world). */
-export async function settle() {
-  for (let i = 0; i < 2000; i++) await Promise.resolve()
-}
+const done = (stdout = '', exitCode = 0) => ({ exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
 
-export const MACHINE_UUID = '0A1B2C3D-0000-4000-8000-00000000F00D'
-const IOREG = `+-o J316sAP  <class IOPlatformExpertDevice>\n    "IOPlatformUUID" = "${MACHINE_UUID}"\n`
-const done = (stdout = '') => ({ exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
-
-/** Files in a map; the shell writer (umask 077) marks its file 0600. */
-function fakeFiles() {
-  const files = new Map<string, string>()
-  const modes = new Map<string, string>()
-  const argvs: string[][] = []
-  const run = async (argv: readonly string[], init?: { stdin?: string }) => {
-    argvs.push([...argv])
-    if (argv[0] === '/usr/sbin/ioreg') return done(IOREG)
-    if (argv[0] === '/bin/sh' && argv.length > 5) {
-      files.set(argv[5]!, init?.stdin ?? '')
-      modes.set(argv[5]!, '600')
-    } else if (argv[0] === '/bin/rm') files.delete(argv[2]!)
-    return done(argv[0] === 'hostname' ? 'testmac\n' : '')
-  }
-  const fs: Host['fs'] = {
-    read: async p => {
-      const t = files.get(p)
-      if (t === undefined) throw new Error(`ENOENT ${p}`)
-      return t
-    },
-    // A binary file is kept as its bytes' characters; the engine's `{ as: 'bytes' }` read answers base64.
-    readBytes: async p => {
-      const t = files.get(p)
-      if (t === undefined) throw new Error(`ENOENT ${p}`)
-      return btoa(t)
-    },
-    write: async (p, t) => void files.set(p, t),
-    exists: async p => files.has(p) || [...files.keys()].some(k => k.startsWith(`${p}/`)),
-    list: async (dir): Promise<FsEntry[]> =>
-      [...files.keys()]
-        .filter(p => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes('/'))
-        .map(p => ({ name: p.slice(dir.length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
-  }
-  return { files, modes, argvs, fs, run }
-}
-
-/** A clock that moves only on `advance`, firing the timers due. */
-function fakeClock() {
-  let now = Date.parse('2026-10-13T12:00:00Z')
-  let timers: { at: number; fn: () => void; dead: boolean }[] = []
-  const clock: Host['clock'] = {
-    now: async () => now,
-    after: (ms, fn) => {
-      const t = { at: now + ms, fn, dead: false }
-      timers.push(t)
-      return { cancel: () => void (t.dead = true) } as ReturnType<Host['clock']['after']>
-    },
-  }
-  async function advance(ms: number) {
-    now += ms
-    for (let due = timers.find(t => !t.dead && t.at <= now); due; due = timers.find(t => !t.dead && t.at <= now)) {
-      due.dead = true
-      due.fn()
-      await settle()
-    }
-    timers = timers.filter(t => !t.dead)
-  }
-  return { clock, advance }
-}
-
-const freshState = (): Host['state'] => ({
-  auth: value({ status: 'out' }),
-  section: value('account'),
-  me: value(null),
-  lists: value({}),
-  note: value(null),
-  inviteLink: value(null),
-  apps: value({ q: '', page: 1, state: 'approved', type: '', total: 0, rejecting: null }),
-})
-
-export function fakeHost(opts: { surface?: RenderSurface; server?: string; rrotor?: boolean } = {}) {
-  const asked: string[] = []
-  const server = fakeServer()
-  const disk = fakeFiles()
-  const time = fakeClock()
-  const store = new Map<string, unknown>()
-  const opened: string[] = []
-  const copied: string[] = []
-  const pane = async (_s: string, _t: string, args?: Record<string, unknown>): Promise<McpToolResult> => {
-    opened.push(String(args?.url))
-    return { content: [{ type: 'text', text: '{"tabId":"t1"}' }], isError: false } as McpToolResult
+/** `env` is Claude Code's environment beside HOME; `files` what is on the disk; `address` where the fake rrotor is. */
+export function fakeHost(opts: { env?: Record<string, string>; files?: Record<string, string>; address?: string } = {}) {
+  const rrotor = fakeRrotor(opts.address ?? ADDRESS)
+  const env: Record<string, string> = { HOME, ...opts.env }
+  const files = new Map<string, string>(Object.entries(opts.files ?? {}))
+  const ran: string[][] = []
+  /** What `rrotor.sh update` prints; a test sets it. */
+  const script = { stdout: '', exitCode: 0 }
+  const read = async (p: string) => {
+    const t = files.get(p)
+    if (t === undefined) throw new Error(`ENOENT ${p}`)
+    return t
   }
   const gh: Host = {
-    // rrotor's parts shown unless a test switches them off (GLYPHH_RROTOR=0, hooks/glyphh/shelved.ts).
-    env: { home: async () => HOME, server: async () => opts.server, rrotor: async () => (opts.rrotor === false ? '0' : undefined) },
-    http: { fetch: (url, init) => server.fetch(url, init) },
-    fs: disk.fs,
-    process: { run: disk.run },
-    clock: time.clock,
-    store: { get: async k => store.get(k), set: async (k, v) => void store.set(k, v) },
-    mcp: { call: pane },
-    surface: async () => opts.surface ?? 'desktop',
-    copy: async text => (copied.push(text), true),
-    openPanel: async () => true,
-    // As the engine: a prompt opening on a slash is refused (it would run as a command).
-    ask: async text => {
-      if (text.startsWith('/')) throw new Error('prompt.submit: a text beginning with / would run a command')
-      asked.push(text)
+    env: {
+      home: async () => env.HOME,
+      glyphhHome: async () => env.GLYPHH_HOME,
+      rrotorUrl: async () => env.RROTOR_URL,
+      rrotorToken: async () => env.RROTOR_TOKEN,
     },
+    http: { fetch: (url, init) => rrotor.fetch(url, init) },
+    // A binary file is kept as its bytes' characters; the engine's `{ as: 'bytes' }` read answers base64.
+    fs: { read, readBytes: async p => btoa(await read(p)) },
+    process: {
+      run: async argv => {
+        ran.push([...argv])
+        return done(script.stdout, script.exitCode)
+      },
+    },
+    openPanel: async () => true,
     pluginRoot: '/mod',
-    state: freshState(),
+    state: { rrotor: value<RrotorStatus | null>(null), note: value<GlyphhNote | null>(null) },
   }
   const note = async () => (await gh.state.note.get())?.text ?? ''
-  return { gh, server, s: server.s, ...disk, store, opened, copied, advance: time.advance, note, asked }
+  return { gh, rrotor, s: rrotor.s, env, files, ran, script, note }
 }

@@ -26,23 +26,27 @@ class AdaError(Exception):
 
     @property
     def trace_id(self) -> Optional[str]:
-        """Quote it to support."""
+        """The request's trace id, when the refusal carries one."""
         return self.detail.get("trace_id")
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.code!r}, {self.message!r}, status={self.status})"
 
 
+class ConfigError(AdaError):
+    """E_CONFIG: the client was not told what it needs, raised when it is made and before anything is sent. A
+    rrotor's address has no default: give `url=`, or set RROTOR_URL. The message says how."""
+
+
 class AuthError(AdaError):
-    """E_AUTH (401): no key, or not a live API key. Make one on the platform's API Keys page (or ask Claude, through
-    the Glyphh connector) and set GLYPHH_API_KEY."""
+    """E_AUTH (401): no key, or not one this rrotor takes. An API key is `glyphh_ak_` and then one of the rrotor's
+    own credentials (a runtime key, or a local rrotor's local token): set GLYPHH_API_KEY."""
 
 
 class LimitError(AdaError):
-    """E_LIMIT (403): the plan's limit is reached. `reason` names it: `requests` (the month's reads are used on a plan
-    that is not metered, Free: `plan`, the plan to `upgrade` to, None when only a contract reads more, and `resets_at`,
-    YYYY-MM-DD, when they start again), `precedents` (a write past the plan's precedents: `adding`), or `cases` (413,
-    record_many past 1,000). `used` and `max` say where the org stands."""
+    """E_LIMIT (403): a limit is reached. `reason` names it: `cases` (413, record_many past 1,000), or the contract's
+    `requests` and `precedents`, which a rrotor never answers (it has no plans and caps neither). `used` and `max` say
+    where the count stands; `plan`, `upgrade` and `resets_at` are kept for code that reads them."""
 
     @property
     def reason(self) -> Optional[str]:
@@ -62,8 +66,7 @@ class LimitError(AdaError):
 
     @property
     def upgrade(self) -> Optional[str]:
-        """The self-serve plan that reads more (Billing on the platform, or the connector's upgrade tool); None: talk
-        to sales@glyphh.ai."""
+        """The contract's field; None from a rrotor, which has no plans."""
         return self.detail.get("upgrade")
 
     @property
@@ -73,9 +76,9 @@ class LimitError(AdaError):
 
 
 class RateError(AdaError):
-    """E_RATE (429): more calls a second than the plan allows (Free 5, Pro 50, Team 200), the org's together. The client
-    waits `retry_after` seconds (the Retry-After header, else the body's `retry_after`) and asks again while its
-    deadline allows; raised after that. `max` is the plan's calls a second."""
+    """E_RATE (429): more calls a second than the rrotor allows. The client waits `retry_after` seconds (the
+    Retry-After header, else the body's `retry_after`) and asks again while its deadline allows; raised after that.
+    `max` is the calls a second allowed."""
 
     @property
     def max(self) -> Optional[int]:
@@ -91,11 +94,11 @@ class TooLargeError(AdaError):
 
 
 class ModelMissingError(AdaError):
-    """E_MODEL_MISSING (404): no model of that name in the key's org."""
+    """E_MODEL_MISSING (404): no model of that name on the rrotor."""
 
 
 class JobMissingError(AdaError):
-    """E_JOB_MISSING (404): no job of that id in the key's org."""
+    """E_JOB_MISSING (404): no job of that id on the rrotor."""
 
 
 class PrecedentMissingError(AdaError):
@@ -115,7 +118,7 @@ class SpecError(AdaError):
 
 
 class SpecLimitError(SpecError):
-    """E_SPEC_LIMIT: past a cloud bound on a spec (64 KB of JSON; `limit` names the bound, `max` its value)."""
+    """E_SPEC_LIMIT: past a bound on a spec (64 KB of JSON; `limit` names the bound, `max` its value)."""
 
 
 class SpecReadingError(SpecError):
@@ -217,8 +220,7 @@ class AdaBetaClosedError(AdaVersionError):
 
 
 class AdaVersionUnavailableError(AdaVersionError):
-    """E_ADA_UNAVAILABLE (503): the model's Ada version is not on this deploy. Not retried: tell support, quoting
-    `trace_id`."""
+    """E_ADA_UNAVAILABLE (503): the model's Ada version is not on this rrotor. Not retried."""
 
 
 class ClientTooOldError(AdaError):
@@ -312,13 +314,13 @@ def error(
     return TYPED.get(code, AdaError)(code, message, status, detail, retry_after)
 
 
-# A local rrotor's refusals (glyphh.Runtime): the runtime you install that hosts your programs and CLIs, not Ada.
+# A rrotor's own refusals (glyphh.Runtime): the runtime you host that runs your programs and CLIs.
 # Each is an AdaError too, so one `except AdaError` still catches everything the package raises.
 
 
 class RrotorError(AdaError):
-    """rrotor refused, or could not be reached (`E_UNREACHABLE`: is it running? The glyphh plugin's rrotor skill
-    installs and starts it). A code the SDK does not know is a plain RrotorError."""
+    """rrotor refused, or could not be reached (`E_UNREACHABLE`: is it running, and is the address its own?). A code
+    the SDK does not know is a plain RrotorError."""
 
 
 class RrotorAuthError(RrotorError):
@@ -332,8 +334,8 @@ class RrotorForbiddenError(RrotorError):
 
 
 class LocalOnlyError(RrotorError):
-    """E_LOCAL_ONLY (403): changing the runtime itself (its licence, its parts) is for a local rrotor; a self-hosted
-    one takes those from its environment."""
+    """E_LOCAL_ONLY (403): changing the runtime itself (its parts) is for a local rrotor; one on a server takes
+    those from its environment."""
 
 
 class ProgramMissingError(RrotorError):
@@ -391,11 +393,13 @@ class NotHeadError(RrotorError):
 
 
 class LicenceError(RrotorError):
-    """E_LICENCE (400): the licence key handed in is not a good one."""
+    """E_LICENCE (400): a rrotor before 0.11.0 refused a licence key (`set_licence`). Glyphh issues no licences
+    and a rrotor needs none; kept so code that catches it still imports."""
 
 
 class NotInPlanError(RrotorError):
-    """E_NOT_IN_PLAN (403): not in this licence's plan (the audit log is Enterprise's)."""
+    """E_NOT_IN_PLAN (403): an older rrotor's refusal of what its licence did not cover. A rrotor limits nothing
+    now; kept so code that catches it still imports."""
 
 
 RUNTIME_TYPED: Dict[str, Type[AdaError]] = {

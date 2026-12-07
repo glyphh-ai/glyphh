@@ -1,9 +1,9 @@
 """The Resume Screener's fixed order of steps, as plain functions with Ada asked in between by whoever runs them
-(Claude through the Glyphh connector's ada_* tools, or run.py through the Glyphh SDK):
+(Claude through your rrotor's ada_* tools, or run.py through the Glyphh SDK):
 
 1. `read`: the email and its files read, the resume told from the cover letter, the timestamps measured, and the
    application as the `others` model holds it. A message the sender checks refuse stops here, saying why.
-2. `asks`: the questions for Ada's `others` model, one per part (ada_facts).
+2. `asks`: the questions for Ada's `others` model, one per part (ada_query, what: "facts").
 3. `compare`: Ada's nearest applications turned into what was found, then the checks in order (content, files,
    timing, writing).
 4. `cases`: the case each model is asked (ada_decide): fit, files, timing, made, and greenhouse when its signals
@@ -67,7 +67,7 @@ def asks(got: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _list(answer: Any) -> list[Any]:
-    """Ada's nearest fact trees as a list, whether the answer came bare (the API) or wrapped (a connector tool)."""
+    """Ada's nearest fact trees as a list, whether the answer came bare (the API) or wrapped (a tool's answer)."""
     if isinstance(answer, dict):
         return next((v for v in answer.values() if isinstance(v, list)), [])
     return answer if isinstance(answer, list) else []
