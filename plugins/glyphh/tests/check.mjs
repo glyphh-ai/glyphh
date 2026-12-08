@@ -23,6 +23,7 @@ const CONNECTOR = 'https://api.glyphh.ai/mcp';
 
 export const TOOLS = [
   'search', 'projects', 'project', 'project_create', 'project_update', 'project_delete', 'architecture_format',
+  'architecture_view', 'architecture_layers', 'architecture_sequence',
   'whoami', 'plan', 'usage', 'plans', 'upgrade', 'billing_portal', 'members', 'invite',
 ];
 // Arguments, fields of an answer, values, and names that are not tools. `plan` and `invite` are tools too.

@@ -27,6 +27,14 @@ person signs in to it once; Claude handles the sign-in.
 | `project_update` | `slug`, and any of `name`, `summary`, `requirements`, `architecture`, `status` | Changes a project. What is left out stays as it is. `architecture` replaces the whole document |
 | `project_delete` | `slug`, `confirm` | Deletes a project for good. `confirm` must be the slug again |
 | `architecture_format` | none | Answers the format of an architecture document, field by field, with an example |
+| `architecture_view` | `slug` (optional) | Shows an architecture in the conversation as a 3D world: turn it, ride into a layer, trace a request |
+| `architecture_layers` | `slug` (optional) | Shows it as a flat diagram: each layer a band with its zones and items |
+| `architecture_sequence` | `slug` (optional) | Shows its traced request as a sequence diagram |
+
+**Showing an architecture.** When the person asks to see, show, view or draw an architecture, call one of the three
+view tools: they open Glyphh's own panel in the conversation. Give the project's `slug`, or leave it out for
+Glyphh's reference enterprise AI architecture. Never draw the architecture yourself (no diagram of your own, no
+artifact) while these tools are there; where the client shows no panel, give the person the project's `url`.
 
 The account is on the same connection:
 
@@ -70,7 +78,7 @@ Call only tools the connector lists. If you need one that is not above, ask `sea
    then it stays `draft`.
 7. **Give the person the link.** Every answer that names a project carries its `url`, its page on the platform.
    Give them that link, as the tool answered it, so they can open the architecture in the 3D viewer. Do not make
-   the address up yourself.
+   the address up yourself. Then show it where they are: call `architecture_view` with the project's `slug`.
 
 When you already hold a sound document, `project_create` may carry the `architecture`, the `summary` and
 `status` in the one call. The steps above are the default because a draft with the requirements is worth keeping

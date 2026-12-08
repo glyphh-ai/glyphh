@@ -2,6 +2,14 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.1.0 — 2026-12-08
+
+An architecture is shown in the conversation. The connector has three view tools, each opening Glyphh's MCP app
+panel: `architecture_view` (the 3D world), `architecture_layers` (the layers flat) and `architecture_sequence` (the
+traced request as a sequence diagram), for a project by `slug` or, with none, the reference architecture. `project`,
+`project_create` and `project_update` open the same panel. The `glyphh` skill says to use them and never to draw an
+architecture by hand.
+
 ## 6.0.0 — 2026-12-07
 
 Breaking. The plugin is now Glyphh's architecture product: you tell Claude what you want to build and get an
