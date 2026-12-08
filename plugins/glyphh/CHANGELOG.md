@@ -2,6 +2,15 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.2.0 — 2026-12-08
+
+The governed build. The `glyphh` skill now takes a build from Glyphh's catalogue through to the Glyphh Verified
+mark: start from a catalogue entry (`catalogue`, `catalogue_entry`, `project_create` with `from_catalogue`), design
+to Glyphh's standards (`standards`, `standard`), keep the design and plan in the project, check in at every step so
+a person can watch and stop the build (`build_checkin`, `plan_step`, `build_note`), audit the code against the
+standards (`audit_start`, `audit_finding`, `audit_finish`), and ask Glyphh to verify it (`verification_request`).
+`project_view`, `plan_view` and `audit_view` show the build in the conversation, live.
+
 ## 6.1.0 — 2026-12-08
 
 An architecture is shown in the conversation. The connector has three view tools, each opening Glyphh's MCP app

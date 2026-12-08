@@ -1,6 +1,6 @@
 ---
 name: glyphh
-description: Design an architecture for what a person wants to build and keep it as a project in Glyphh, through the Glyphh connector's tools (search, projects, project, project_create, project_update, project_delete, architecture_format). Use when someone asks for an architecture for something they want to build ("how should I build this", "how would Timmerman build this", "give me an architecture for ..."), asks to see, change, finish or delete their Glyphh projects, or asks about their Glyphh account, plan or members; and when the Glyphh tools are missing and the person needs to connect.
+description: Design an architecture for what a person wants to build and keep it as a project in Glyphh, through the Glyphh connector's tools (search, projects, project, project_create, project_update, project_delete, architecture_format). Also governs the build against Glyphh's standards: start from Glyphh's catalogue, keep the design and plan in the project, check in at every step so a person can watch and stop the build, audit the code against the standards, and ask for the Glyphh Verified mark. Use when someone asks to build, plan, audit, review or verify something with Glyphh, to see a project's dashboard, plan or audit, or asks for an architecture for something they want to build ("how should I build this", "how would Timmerman build this", "give me an architecture for ..."), asks to see, change, finish or delete their Glyphh projects, or asks about their Glyphh account, plan or members; and when the Glyphh tools are missing and the person needs to connect.
 ---
 
 # Glyphh: an architecture for what you want to build
@@ -86,6 +86,61 @@ even if the design takes a few turns.
 
 Say what you decided and why in a few lines beside the link: the layers, the one or two choices that matter, and
 what you left out on purpose.
+
+## A governed build
+
+Glyphh does more than keep the architecture: it governs the build against its standards, and the person watches it
+happen on the project's page or in the conversation. Glyphh runs no model. Every judgement is yours, made on this
+machine where the code is; Glyphh keeps what you planned, did and found. Nothing is forced on you by a hook: you
+check in because that is how the person sees the build and can stop it.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `catalogue` | `query` (optional) | The architectures Glyphh has designed. Look here first |
+| `catalogue_entry` | `id` | One entry whole: what it is for, its architecture, its plan and design where it has them |
+| `standards` | `area` (optional) | Glyphh's standards: architecture, security, scalability, resilience, code, testing, ui, ai-pattern, delivery |
+| `standard` | `id` | One standard whole: the rule, how to check it in a codebase, the evidence to cite |
+| `build_checkin` | `slug`, `doing`, `step` (optional) | Say what you are about to do. Answers `hold` and `next` |
+| `plan_step` | `slug`, `step`, `status`, `note` (optional) | Move one step of the plan: `doing`, `done`, `skipped`, `todo` |
+| `build_note` | `slug`, `title`, `detail` (optional) | A note on the timeline for the person watching |
+| `build_events` | `slug` | The timeline, newest last |
+| `repo_commits`, `repo_tree`, `repo_file` | `slug`, and a `path` for the last two | What is pushed to the project's GitHub repository, read by Glyphh |
+| `audit_start` | `slug`, `commit` (optional), `areas` (optional) | Opens an audit and answers the standards to judge and what was planned |
+| `audit_finding` | `slug`, `audit`, `standard`, `verdict`, `severity`, `title`, `detail`, `evidence` | One standard judged |
+| `audit_finish` | `slug`, `audit`, `summary` | Closes the audit once every standard is judged |
+| `audit`, `findings` | `slug` | The latest audit; its findings |
+| `finding_update` | `slug`, `id`, `status` | A finding `open`, `accepted` or `fixed` |
+| `verification_request`, `verification` | `slug` | Ask Glyphh to verify the build; how the request stands |
+| `project_view`, `plan_view`, `audit_view` | `slug` | Show the build's dashboard, plan or audit in the conversation |
+
+The flow:
+
+1. **Start from the catalogue.** Call `catalogue` with a few words on what is being built. When an entry fits, read
+   it with `catalogue_entry` and create the project with `project_create` and `from_catalogue` (the entry's `id`):
+   it starts with that entry's architecture, plan and design, which you then fit to the requirements. When none
+   fits, design it yourself as above.
+2. **Design to the standards.** Read `standards` before you write the design. Keep the design in the project
+   (`project_update` with `design`, Markdown), and the plan too (`project_update` with `plan`: `phases`, each with
+   `steps`, each step with an `id`, a `title`, a `status` and the `standards` it must meet). Set `repo` to the
+   GitHub repository the build is in ("owner/name").
+3. **Check in while you build.** Call `build_checkin` at the start of every plan step and before anything hard to
+   undo (a deploy, a migration, deleting files, a force push). If it answers a `hold`, a person has asked the build
+   to stop for review: stop, tell them it is on hold and why, and do nothing more on the project until they lift
+   it. Otherwise carry on with `next`. Move steps with `plan_step` as you start and finish them, and leave a
+   `build_note` for a decision the person should see or a place where the build differs from the plan.
+4. **Audit.** When the build or a phase is done, call `audit_start`. Judge every standard it answers against the
+   code on this machine, honestly, citing files and lines as `evidence`; record each with `audit_finding` (a
+   `verdict` of `pass`, `partial`, `fail` or `not_applicable`); close with `audit_finish`. Fix what failed, mark it
+   with `finding_update`, and audit again. An audit that passes everything without evidence is worth nothing to
+   the person: when you are not sure, say `partial` and why.
+5. **Glyphh Verified.** Only when the person wants the mark: `verification_request` asks Glyphh's own reviewers to
+   verify the build. It needs the `repo` connected, a finished audit, the org's admin, and a plan that includes it.
+   A Glyphh reviewer then reads the code through Glyphh's GitHub App and judges every standard; you never verify
+   your own build. `verification` says how it stands.
+
+**Showing the build.** When the person asks to see how the build is going, the plan or the audit, call
+`project_view`, `plan_view` or `audit_view`: they open Glyphh's own panel in the conversation, live, with a Stop for
+review button the person can press. Never draw these yourself.
 
 ## What a good document looks like
 
