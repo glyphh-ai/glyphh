@@ -86,7 +86,9 @@ async function boot() {
     Promise.all(['900 64px Montserrat', '800 26px Inter', '700 26px Inter'].map((f) => document.fonts.load(f))),
     new Promise((r) => setTimeout(r, 2500)),
   ]);
-  [arch, icons] = await Promise.all([get('architecture.json'), get('icons.json'), fonts]);
+  // A host that embeds the viewer (the MCP app panel) hands it the architecture and the logos; a page fetches them.
+  const given = window.GLYPHH_VIEWER;
+  [arch, icons] = await Promise.all([given?.architecture || get('architecture.json'), given?.icons || get('icons.json'), fonts]);
 
   layers = arch.layers.map((l, i) => ({ ...l, index: i, color: l.color || bridge(i / Math.max(1, arch.layers.length - 1)) }));
   items = [];
@@ -895,7 +897,7 @@ function buildUi() {
     relayout(false);
     setMode(S.mode, false);
     if (S.mode === 'ride') goLayer(layers[at]?.plan ? at : bottomLayer());
-    history.replaceState(null, '', S.view === arch.views[0].id ? location.pathname : '?view=' + S.view);
+    if (!window.GLYPHH_VIEWER) history.replaceState(null, '', S.view === arch.views[0].id ? location.pathname : '?view=' + S.view);
   });
   $('layers').innerHTML = [...layers].reverse().map((L) =>
     `<li><button type="button" data-layer="${L.index}" style="--c:${L.color}"><span class="num">${pad2(L.index + 1)}</span><span class="nm">${esc(L.name)}</span></button></li>`).join('');
@@ -1014,7 +1016,7 @@ function reel() {
 
 function frame() {
   clock.update();
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.1);
   now += dt;
   const k = 1 - Math.exp(-dt * 5), kf = 1 - Math.exp(-dt * 10);
 
