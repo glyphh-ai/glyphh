@@ -2,6 +2,13 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.6.0 — 2026-12-09
+
+The work plan, watched live. `workplan_view` opens the plan as a live list in the conversation: every step with
+its status (blocked while a step it waits on is not done), what it waits on, its standards, screens verified, open
+findings, its time and who started it. The `glyphh` skill shows it when the build starts. A plan step may name
+the steps it waits on in `after`; without it, a step waits on the step before it in its phase.
+
 ## 6.5.0 — 2026-12-09
 
 Design systems. Each org can make its own design systems, empty or started from Glyphh's, which is now the

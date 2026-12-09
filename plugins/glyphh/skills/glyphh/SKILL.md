@@ -146,6 +146,7 @@ check in because that is how the person sees the build and can stop it.
 | `finding_update` | `slug`, `id`, `status` | A finding `open`, `accepted` or `fixed` |
 | `verification_request`, `verification` | `slug` | Ask Glyphh to verify the build; how the request stands |
 | `project_view`, `plan_view`, `audit_view` | `slug` | Show the build's dashboard, plan or audit in the conversation |
+| `workplan_view` | `slug` | Show the work plan, watched live: every step, what it waits on, its time and who started it |
 
 The flow:
 
@@ -155,10 +156,13 @@ The flow:
    fits, design it yourself as above.
 2. **Design to the standards.** Read `standards` before you write the design. Keep the design in the project
    (`project_update` with `design`, Markdown), and the plan too (`project_update` with `plan`: `phases`, each with
-   `steps`, each step with an `id`, a `title`, a `status` and the `standards` it must meet). Set `repo` to the
-   GitHub repository the build is in ("owner/name").
+   `steps`, each step with an `id`, a `title`, a `status` and the `standards` it must meet). A step waits on the
+   step before it in its phase; when it waits on others (a step in another phase, or two at once), name them in
+   `after`, a list of step ids (`[]` waits on nothing). An `after` naming no step, or steps waiting on each other in
+   a circle, is refused. Set `repo` to the GitHub repository the build is in ("owner/name").
 3. **Check in while you build.** Call `build_checkin` at the start of every plan step and before anything hard to
-   undo (a deploy, a migration, deleting files, a force push). If it answers a `hold`, a person has asked the build
+   undo (a deploy, a migration, deleting files, a force push). When you start building, call `workplan_view` once
+   so the person can watch the plan move, step by step, as you work. If `build_checkin` answers a `hold`, a person has asked the build
    to stop for review: stop, tell them it is on hold and why, and do nothing more on the project until they lift
    it. Otherwise carry on with `next`. Move steps with `plan_step` as you start and finish them, and leave a
    `build_note` for a decision the person should see or a place where the build differs from the plan.
@@ -174,7 +178,9 @@ The flow:
 
 **Showing the build.** When the person asks to see how the build is going, the plan or the audit, call
 `project_view`, `plan_view` or `audit_view`: they open Glyphh's own panel in the conversation, live, with a Stop for
-review button the person can press. Never draw these yourself.
+review button the person can press. `workplan_view` shows the plan as a live list: every step with its status
+(blocked while a step it waits on is not done), what it waits on, its standards, screens verified, open findings,
+its time and who started it. Never draw these yourself.
 
 ## The UX design: screens the build must match
 
