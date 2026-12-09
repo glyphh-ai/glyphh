@@ -176,6 +176,57 @@ The flow:
 `project_view`, `plan_view` or `audit_view`: they open Glyphh's own panel in the conversation, live, with a Stop for
 review button the person can press. Never draw these yourself.
 
+## The UX design: screens the build must match
+
+A project's blueprint carries a `ux` section: the design tokens, the UX decisions settled once for the whole app
+(how forms validate, where a modal's buttons go, how lists page), the screens (each a tree of typed parts, never an
+image) and the flows between them. Glyphh draws each screen as real HTML and checks the design on every write. **The
+built app must match the design, screen by screen. No exceptions.**
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `ux_patterns`, `ux_pattern` | `group` or `query`; `id` | Glyphh's design system: each pattern's rules, the options to settle, the acceptance checklist, a working HTML specimen |
+| `ux_patterns_view` | `pattern` (optional) | Shows the design system in the conversation |
+| `ux_kit` | none | The design system's CSS and tokens |
+| `ux_format` | none | How to write the `ux` section, with the parts a screen is made of and an example |
+| `ux_decide` | `slug`, `pattern`, `option`, `choice`, `note` (optional) | Settles one UX decision for the whole app |
+| `ux_check` | `slug` or `catalogue` | The design checked against the patterns and the project's decisions, every problem listed |
+| `ux_view` | `slug` or `catalogue` | Shows the UX map: every screen and the flows between them |
+| `ux_screen` | `slug` or `catalogue`, `screen` | The build brief for one screen: its parts, its HTML, the flows in and out, the tokens and decisions, every pattern it uses in full, and the `data-ux` marks the built page must carry |
+| `ux_probe` | none | A script to run on the built page in a browser: it outlines what the page carries |
+| `ux_verify` | `slug`, `screen`, `outline`, `viewport` | Compares the built page with its design: a match, or every difference |
+| `ux_screens` | `slug` | Each screen's build state and whether it matches |
+
+1. **Design before you build UI.** Call `ux_format` and `ux_patterns`, settle the decisions with `ux_decide`, and
+   write the screens and flows with `project_update` as the `ux` section of `blueprint`. Fix every problem
+   `ux_check` lists. Each plan step that builds UI names the `screens` it builds.
+2. **Build one screen at a time.** For each screen of a step, call `ux_screen` and build exactly that: the same
+   parts in the same order, the settled decisions, the tokens, every state it lists, and each part's `data-ux`
+   mark on the element that renders it.
+3. **Prove it matches.** Run the page, run the `ux_probe` script on it, and send its outline to `ux_verify`. Fix
+   every difference and verify again. `plan_step` refuses `done` (`E_CONFLICT`, `reason: "unverified"`) until every
+   screen of the step matches the current design; a later change to the design means verifying again.
+
+## Code, stack and pipeline
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `stack_format`, `stack` | none; `slug` | The stack and code rules a project settles (framework, language, styling, tests, size limits), and the project's own. Set them with `project_update` as `stack` |
+| `code_check` | `slug`, `files` (optional) | Measures the code against the project's limits: file, function and class sizes, nesting, components per file, CSS values outside the tokens, `!important`, inline styles. Worst first, each with its fix |
+| `pipeline_scan` | `slug`, `files` (optional) | Reads the GitHub workflows and package manifests: what builds, what ships where, and every risk with its fix |
+| `pipeline`, `dependencies` | `slug` | The latest scan; its third-party packages, known vulnerabilities and supply-chain risks |
+| `pipeline_risk_update` | `slug`, `risk`, `status`, `reason` | A risk `accepted` (with the reason) or `open` again |
+| `pipeline_view`, `dependencies_view` | `slug` | Show the pipeline and the packages in the conversation |
+
+Pass `files` (each `{path, content}`) when Glyphh cannot read the repository itself. After a step that changes code,
+run `code_check` and split what is over its limit before going on. After a change to CI, a release or a deploy, run
+`pipeline_scan` and fix every critical and high risk before going on.
+
+## Checking a Glyphh Verified badge
+
+`verified_check` takes a badge's `watermark` and answers whether Glyphh made it: `genuine` (with the certificate),
+`revoked`, or `forged`.
+
 ## What a good document looks like
 
 - Two or three `zones` a layer, four to sixteen `items` a zone. The page lays tiles out by the size of the screen.

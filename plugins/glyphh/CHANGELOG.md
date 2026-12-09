@@ -2,6 +2,17 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.4.0 — 2026-12-09
+
+The UX design, and the code and the pipeline it ships through. The `glyphh` skill now designs the screens before it
+builds them and holds the build to them: Glyphh's design system (`ux_patterns`, `ux_pattern`, `ux_patterns_view`,
+`ux_kit`), the project's UX section (`ux_format`, `ux_decide`, `ux_check`, `ux_view`), and the build one screen at a
+time (`ux_screen`, `ux_probe`, `ux_verify`, `ux_screens`): a plan step that builds screens is not done until each
+built page matches its design. The project's stack and code limits (`stack_format`, `stack`, `code_check`); the
+GitHub workflows, third-party packages and their risks (`pipeline_scan`, `pipeline`, `dependencies`,
+`pipeline_risk_update`, `pipeline_view`, `dependencies_view`); and checking a Glyphh Verified badge
+(`verified_check`).
+
 ## 6.3.0 — 2026-12-08
 
 The blueprint. A project now carries the rest of what an architect hands over, and the `glyphh` skill writes and

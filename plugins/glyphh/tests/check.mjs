@@ -29,6 +29,9 @@ export const TOOLS = [
   'finding_update', 'verification_request', 'verification', 'project_view', 'plan_view', 'audit_view',
   'blueprint_format', 'blueprint', 'artifacts', 'artifact', 'components_view', 'infrastructure_view',
   'data_model_view', 'sequences_view', 'security_view', 'payments_view', 'resilience_view', 'artifacts_view',
+  'ux_patterns', 'ux_pattern', 'ux_patterns_view', 'ux_kit', 'ux_format', 'ux_decide', 'ux_check', 'ux_view',
+  'ux_screen', 'ux_probe', 'ux_verify', 'ux_screens', 'stack_format', 'stack', 'code_check', 'pipeline_scan',
+  'pipeline', 'dependencies', 'pipeline_risk_update', 'pipeline_view', 'dependencies_view', 'verified_check',
   'whoami', 'plan', 'usage', 'plans', 'upgrade', 'billing_portal', 'members', 'invite',
 ];
 // Arguments, fields of an answer, values, and names that are not tools. `plan` and `invite` are tools too.
@@ -40,6 +43,9 @@ const WORDS = [
   'area', 'doing', 'step', 'note', 'hold', 'next', 'detail', 'path', 'commit', 'areas', 'verdict', 'severity',
   'evidence', 'pass', 'partial', 'fail', 'not_applicable', 'open', 'accepted', 'fixed', 'done', 'skipped', 'todo',
   'from_catalogue', 'design', 'phases', 'steps', 'repo', 'section',
+  // the UX design, the code and the pipeline
+  'group', 'pattern', 'option', 'choice', 'catalogue', 'screen', 'screens', 'outline', 'viewport', 'ux', 'blueprint',
+  'files', 'risk', 'accepted', 'unverified', 'watermark', 'genuine', 'revoked', 'forged',
 ];
 
 const problems = [];
