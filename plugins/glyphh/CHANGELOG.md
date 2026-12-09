@@ -2,6 +2,15 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.3.0 — 2026-12-08
+
+The blueprint. A project now carries the rest of what an architect hands over, and the `glyphh` skill writes and
+shows it: components, infrastructure, the data model, sequences, security, payments, high availability and disaster
+recovery, and the runnable files (`blueprint_format`, `blueprint`, `artifacts`, `artifact`). Each has a view tool
+that opens Glyphh's panel in the conversation (`components_view`, `infrastructure_view`, `data_model_view`,
+`sequences_view`, `security_view`, `payments_view`, `resilience_view`, `artifacts_view`). Catalogue entries can
+carry a whole blueprint with its files; some are part of a paid plan.
+
 ## 6.2.0 — 2026-12-08
 
 The governed build. The `glyphh` skill now takes a build from Glyphh's catalogue through to the Glyphh Verified
