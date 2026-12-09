@@ -2,6 +2,14 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.5.0 — 2026-12-09
+
+Design systems. Each org can make its own design systems, empty or started from Glyphh's, which is now the
+read-only example every org sees. A project follows one, Glyphh's unless it chose another, and its screens are
+checked against that system's patterns, tokens and decisions. New tools: `design_systems`, `design_system`,
+`design_system_create`, `design_system_update`, `design_system_delete`, `project_design_system` and
+`design_system_view`; `ux_patterns`, `ux_pattern` and `ux_patterns_view` take a `design_system`.
+
 ## 6.4.0 — 2026-12-09
 
 The UX design, and the code and the pipeline it ships through. The `glyphh` skill now designs the screens before it

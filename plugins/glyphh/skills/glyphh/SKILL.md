@@ -207,6 +207,26 @@ built app must match the design, screen by screen. No exceptions.**
    every difference and verify again. `plan_step` refuses `done` (`E_CONFLICT`, `reason: "unverified"`) until every
    screen of the step matches the current design; a later change to the design means verifying again.
 
+### Design systems
+
+Each org can make its own design systems; Glyphh's is the example every org sees (`glyphh`, read only). A project
+follows one, Glyphh's unless it chose another, and `ux_check`, `ux_screen`, `ux_verify` and `plan_step` check its
+screens against that system's patterns, tokens and decisions. Give `ux_patterns`, `ux_pattern` and
+`ux_patterns_view` a `design_system` to read one of the org's.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `design_systems` | none | The design systems a project can follow, Glyphh's example first |
+| `design_system` | `slug` | One whole: its tokens, the decisions it settles, and its library, each pattern Glyphh's, changed or added |
+| `design_system_create` | `name`, `summary`, `from_design_system` (optional), `tokens`, `decisions`, `patterns` | Makes one; `from_design_system`: `glyphh` copies the example whole |
+| `design_system_update` | `slug`, any of `name`, `summary`, `status`, `tokens`, `decisions`, `patterns`, `remove_patterns` | Changes one; each pattern file sent replaces its own of that id or is added |
+| `design_system_delete` | `slug`, `confirm` | Deletes one; its projects follow Glyphh's example again. Only when the person asked |
+| `project_design_system` | `project`, `design_system` | Sets the design system a project follows |
+| `design_system_view` | `slug` | Shows a design system's patterns in the conversation |
+
+To change a pattern, read its file with `ux_pattern` and `design_system`, change it, and send it in `patterns`.
+Give the person the system's `url`.
+
 ## Code, stack and pipeline
 
 | Tool | Arguments | What it does |
