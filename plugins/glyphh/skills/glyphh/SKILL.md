@@ -87,6 +87,40 @@ even if the design takes a few turns.
 Say what you decided and why in a few lines beside the link: the layers, the one or two choices that matter, and
 what you left out on purpose.
 
+## The blueprint: the rest of what an architect hands over
+
+The layered architecture is the first picture, not the whole design. A project also carries a **blueprint**: the
+diagrams and the files that make the design buildable. Write it once the architecture is settled, and never draw
+any of it by hand.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `blueprint_format` | none | The blueprint's format, section by section, with an example of each. Call it before writing |
+| `blueprint` | `slug` or `catalogue`, `section` (optional) | The blueprint, or one section of it, of a project or a catalogue entry |
+| `artifacts` | `slug` or `catalogue` | The files a blueprint carries: path, kind, size |
+| `artifact` | `slug` or `catalogue`, `path` | One file's content |
+| `components_view` | `slug` or `catalogue` | Shows the component diagram: the parts and what calls what |
+| `infrastructure_view` | `slug` or `catalogue` | Shows where it runs: regions, networks, machines, data stores |
+| `data_model_view` | `slug` or `catalogue` | Shows the entities, their fields and relations |
+| `sequences_view` | `slug` or `catalogue` | Shows the sequence diagrams |
+| `security_view` | `slug` or `catalogue` | Shows the trust boundaries, identities, controls and data classes |
+| `payments_view` | `slug` or `catalogue` | Shows how money is taken: products, flows, webhooks |
+| `resilience_view` | `slug` or `catalogue` | Shows high availability and disaster recovery: targets, failures, backups, runbook |
+| `artifacts_view` | `slug` or `catalogue` | Shows the files |
+
+- **Writing it.** Call `blueprint_format`, then send sections with `project_update` as `blueprint`: each section you
+  send replaces that section and the others stay, so write it a section at a time. The sections are components,
+  infrastructure, the data model, sequences, security, payments (only where money is taken), resilience, and the
+  files that make it runnable (Terraform, Fly, Docker, Compose, CI and the like). Be honest in resilience: say what
+  is not redundant and whether a restore has been tried.
+- **From the catalogue.** An entry may carry a whole blueprint with its files; a project made with
+  `from_catalogue` starts with them. Some entries are part of a paid plan: when a tool answers `E_NOT_IN_PLAN`,
+  tell the person the entry is in Glyphh's paid plans and offer `plans`; do not rebuild it from memory.
+- **Making it runnable.** When the person wants the build specs in their repository, list the files with
+  `artifacts`, read each with `artifact`, and write them to the same paths. Say which values they must fill in.
+- **Showing it.** When the person asks for a component, infrastructure, data model, sequence, security, payments or
+  HA and DR view, or for the files, call the matching view tool: it opens Glyphh's panel in the conversation.
+
 ## A governed build
 
 Glyphh does more than keep the architecture: it governs the build against its standards, and the person watches it
