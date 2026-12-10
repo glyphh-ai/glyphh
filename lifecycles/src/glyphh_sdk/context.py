@@ -66,7 +66,7 @@ class Context:
 
     def _fetched_lifecycle(self) -> lifecycles.Lifecycle:
         """A repository that is not the home follows the home's pin, which Glyphh holds."""
-        pin = self.client.get(self.base)["lifecycle"]
+        pin = self.client.get(self.base)["pin"]  # `name@version`; `lifecycle` is the name alone
         name, version = pin.split("@")
         owner, short = name.split("/")
         if owner == "glyphh":

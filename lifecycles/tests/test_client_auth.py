@@ -18,6 +18,10 @@ def test_refusals_by_status() -> None:
     refused = client.refusal(409, raw)
     assert isinstance(refused, PermitRefused) and refused.reason == "stage" and refused.message == "In plan."
     assert isinstance(client.refusal(401, b""), SignInNeeded)
+    used = json.dumps({"error": {"code": "E_FORBIDDEN", "reason": "permit", "message": "No live permit."}}).encode()
+    assert isinstance(client.refusal(403, used), PermitRefused)
+    plain = client.refusal(403, json.dumps({"error": {"code": "E_FORBIDDEN", "message": "No."}}).encode())
+    assert not isinstance(plain, PermitRefused) and plain.reason == "E_FORBIDDEN"
     other = client.refusal(500, b"not json")
     assert other.message == "Glyphh answered 500" and other.detail["status"] == 500
 

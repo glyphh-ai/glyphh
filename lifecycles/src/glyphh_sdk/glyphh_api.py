@@ -51,10 +51,15 @@ class GlyphhApi:
         return self._post("/merges", sent, self.ctx.step_for("merge"))
 
     def release(self, version: str | None = None) -> dict[str, Any]:
-        """Glyphh tags each changed repository in `git.order` and opens the manifest's pull request in the home."""
+        """Glyphh tags each repository in `git.order` and, on the same `tag` permit, opens the manifest's pull request
+        in the home. Answers `{version, tags: {repo name: tag}, manifest_pull_request: <its url>}`, the pull
+        request's `{number, url}` kept as `manifest`."""
         permit = self.ctx.take("tag")
-        sent = {"permit": permit.token, "repo": self.ctx.repo_name, "version": version}
-        return self._post("/releases", sent, self.ctx.step_for("tag"))
+        answer = self._post("/releases", {"permit": permit.token, "version": version}, self.ctx.step_for("tag"))
+        pull = answer.get("manifest_pull_request")
+        if isinstance(pull, dict):
+            answer = answer | {"manifest": pull, "manifest_pull_request": pull.get("url")}
+        return answer
 
     def advance(self, commit: str) -> dict[str, Any]:
         """Gate the current run at a commit; every gate is answered, each with what it lacks."""

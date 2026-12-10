@@ -101,15 +101,20 @@ def test_sync_merges_the_default_branch(fake: FakeGlyphh, home: Path, monkeypatc
 
 
 def test_merge_release_and_stage_advance_ask_glyphh(fake: FakeGlyphh, home: Path, monkeypatch, capsys) -> None:
-    fake.on("POST", r"/lifecycle/merges$", lambda b: (200, {"merged": True, "sha": "abc1234", "url": "u"}))
-    fake.on("POST", r"/lifecycle/releases$", lambda b: (200, {"version": "2026.12.1", "tags": {"demo": "v1.0.0"}}))
+    fake.on("POST", r"/lifecycle/merges$", lambda b: (200, {"merged": True, "sha": "abc1234", "stage": "approval",
+                                                           "waiting": []}))
+    released = {"version": "1.1.0", "tags": {"demo": "v1.1.0"},
+                "manifest_pull_request": {"number": 9, "url": "https://github.com/acme/demo/pull/9"}}
+    fake.on("POST", r"/lifecycle/releases$", lambda b: (201, released))
     gates = {"stage": "build", "status": "working", "gates": [{"gate": "code_check", "outcome": "fail", "detail": "2"}]}
     fake.on("POST", r"/lifecycle/advance$", lambda b: (200, gates))
-    merged = {"merged": True, "commit": "abc1234", "url": "u"}
+    merged = {"merged": True, "commit": "abc1234"}
     assert run(monkeypatch, capsys, home, "merge", "--number", "7") == (0, merged)
     assert fake.bodies("/merges$") == [{"permit": "permit-merge", "repo": "demo", "number": 7}]
     code, out = run(monkeypatch, capsys, home, "release")
-    assert out == {"version": "2026.12.1", "tags": ["demo=v1.0.0"]}
+    assert out == {"version": "1.1.0", "tags": ["demo=v1.1.0"], "manifest": "https://github.com/acme/demo/pull/9"}
+    assert fake.bodies("/releases$") == [{"permit": "permit-tag", "version": None}]
+    assert [b["action"] for b in fake.bodies("/permits$")] == ["merge", "tag"]
     code, out = run(monkeypatch, capsys, home, "stage-advance")
     assert out == {"stage": "build", "status": "working", "gates": ["code_check: fail (2)"]}
 

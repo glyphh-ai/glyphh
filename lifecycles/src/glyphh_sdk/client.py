@@ -65,6 +65,7 @@ def refusal(status: int, raw: bytes) -> GlyphhError:
     message = error.get("message") or f"Glyphh answered {status}"
     if status == 401:
         return SignInNeeded(f"{message}. Sign in with `glyphh-sdk sign-in`.")
-    if status == 409:
+    if status == 409 or (status == 403 and error.get("reason") == "permit"):
         return PermitRefused(message, reason=error.get("reason", "permit"), detail=error)
-    return GlyphhError(message, reason=error.get("code", "error"), detail=error | {"status": status})
+    reason = error.get("reason") or error.get("code", "error")
+    return GlyphhError(message, reason=reason, detail=error | {"status": status})

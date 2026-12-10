@@ -109,7 +109,8 @@ def test_artifact_types_from_paths() -> None:
 def test_a_pointer_repository_runs_glyphhs_programs_and_fetches_the_lifecycle(fake: FakeGlyphh, repo: Path,
                                                                               monkeypatch, capsys) -> None:
     install.init_pointer(repo, "demo", "acme", "acme/server", "web", server="https://glyphh.test")
-    fake.on("GET", r"/v1/projects/demo/lifecycle$", lambda b: (200, {"lifecycle": "glyphh/adlc@1.0.0"}))
+    shown = {"lifecycle": "glyphh/adlc", "version": "1.0.0", "pin": "glyphh/adlc@1.0.0", "state": "active"}
+    fake.on("GET", r"/v1/projects/demo/lifecycle$", lambda b: (200, shown))
     fake.on("POST", r"/lifecycle/steps/login$", lambda b: (200, {}))
     monkeypatch.chdir(repo)
     assert cli.main(["run", "start-step", "--step", "login", "--kind", "fix"], cwd=repo) == 0
@@ -120,7 +121,8 @@ def test_a_pointer_repository_runs_glyphhs_programs_and_fetches_the_lifecycle(fa
 def test_a_pointer_repository_with_an_orgs_lifecycle(fake: FakeGlyphh, repo: Path) -> None:
     install.init_pointer(repo, "demo", "acme", "acme/server", "web", server="https://glyphh.test")
     adlc = json.loads((DEFAULTS / "lifecycles/adlc/lifecycle.json").read_text())
-    fake.on("GET", r"/v1/projects/demo/lifecycle$", lambda b: (200, {"lifecycle": "acme/flow@2.0.0"}))
+    shown = {"lifecycle": "acme/flow", "version": "2.0.0", "pin": "acme/flow@2.0.0"}
+    fake.on("GET", r"/v1/projects/demo/lifecycle$", lambda b: (200, shown))
     flow = adlc | {"id": "acme/flow"}
     fake.on("GET", r"/v1/lifecycles/acme/flow/versions/2.0.0$", lambda b: (200, {"definition": flow}))
     assert context(fake, repo).lifecycle.doc["id"] == "acme/flow"
