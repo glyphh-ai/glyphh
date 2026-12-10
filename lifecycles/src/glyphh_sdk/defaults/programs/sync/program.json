@@ -1,0 +1,23 @@
+{
+  "id": "glyphh/sync",
+  "version": "1.0.0",
+  "title": "Sync with the default branch",
+  "summary": "Bring the step's branch up to date with the default branch by a merge, and push it when asked.",
+  "kinds": ["build"],
+  "inputs": {
+    "push": {"type": "boolean", "required": false, "about": "Push the branch after the merge"}
+  },
+  "outputs": {
+    "commit": {"type": "string"}
+  },
+  "steps": [
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "merge", "kind": "git", "action": "merge", "title": "Merge the default branch in"},
+    {"id": "push", "kind": "git", "action": "push", "title": "Push the branch"}
+  ],
+  "edges": [["permit", "merge"], ["merge", "push"]],
+  "git": {"actions": ["commit", "push"], "files": {"write": []}},
+  "standards": [],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

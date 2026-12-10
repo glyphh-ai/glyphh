@@ -1,0 +1,90 @@
+{
+  "id": "glyphh/adlc",
+  "version": "1.0.0",
+  "title": "Agentic Development Lifecycle",
+  "summary": "Humans set intent, agents build, humans judge.",
+  "baseline": "glyphh/baseline@1",
+  "start": "start",
+  "stages": [
+    {
+      "id": "start", "kind": "start", "title": "Set up",
+      "about": "Bind the repository to its project: glyphh-init writes .glyphh/ and opens its pull request.",
+      "writes": [], "programs": ["glyphh-init"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "requirements", "kind": "requirements", "title": "Intent and requirements",
+      "about": "Human and agent: the goal, users, constraints and data, written as a short requirements document a person approves.",
+      "writes": ["requirements"], "approves": ["requirements"],
+      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "architecture", "kind": "architecture", "title": "Architecture and design",
+      "about": "Agent drafts, human edits: one living architecture, read from the approved requirements, approved by a person.",
+      "reads": ["requirements"], "writes": ["architecture"], "approves": ["architecture"],
+      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "components", "kind": "components", "title": "Components",
+      "about": "The components and their calls, and the blueprint that makes them runnable.",
+      "reads": ["architecture"], "writes": ["components", "blueprint"], "approves": ["components"],
+      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "prd", "kind": "prd", "title": "Spec / PRD and UX",
+      "about": "Agent drafts, human edits: the product requirements, the screens and the design system they follow.",
+      "reads": ["requirements", "architecture"], "writes": ["prd", "ux", "design-system"], "approves": ["prd", "ux"],
+      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "plan", "kind": "plan", "title": "Plan",
+      "about": "Agent: a task list, each task with its test cases and the standards it meets. Nothing is built until a person approves it.",
+      "reads": ["prd", "architecture", "components"], "writes": ["plan"], "approves": ["plan"],
+      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "build", "kind": "build", "title": "Build, step by step", "repeat": "per_step",
+      "about": "Agent: each plan step on its own branch, its tests run, its checks clean, before the next starts.",
+      "reads": ["plan", "architecture", "components", "ux"], "writes": ["blueprint"],
+      "programs": ["start-step", "commit", "sync", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "judge", "kind": "judge", "title": "Agent self-check",
+      "about": "The audit at the build's head commit: every standard the plan names judged, no open fail.",
+      "reads": ["plan"], "programs": [], "git": []
+    },
+    {
+      "id": "approval", "kind": "approval", "title": "Human review",
+      "about": "A person other than the author approves, or returns it to the build or the plan.",
+      "programs": ["merge"], "git": ["merge"]
+    },
+    {
+      "id": "release", "kind": "release", "title": "Release",
+      "about": "Glyphh tags each changed repository in order and the release manifest is merged in the home.",
+      "programs": ["release"], "git": ["tag"]
+    }
+  ],
+  "edges": [
+    {"from": "start", "to": "requirements"},
+    {"from": "requirements", "to": "architecture"},
+    {"from": "architecture", "to": "components"},
+    {"from": "components", "to": "prd"},
+    {"from": "prd", "to": "plan"},
+    {"from": "plan", "to": "build"},
+    {"from": "build", "to": "judge"},
+    {"from": "judge", "to": "approval"},
+    {"from": "judge", "to": "build", "on": "fail"},
+    {"from": "approval", "to": "release"},
+    {"from": "approval", "to": "build", "on": "return"},
+    {"from": "approval", "to": "plan", "on": "return"},
+    {"from": "release", "to": "build", "on": "fail"}
+  ],
+  "git": {
+    "default_branch": "main",
+    "branches": {"pattern": "{kind}/{step}", "from": "main"},
+    "tickets": {"required": false},
+    "commits": {"format": "conventional"},
+    "merge": {"method": "squash", "delete_branch": true},
+    "tags": {"format": "v{semver}"},
+    "release": {"from": "main", "deploy": {}}
+  }
+}

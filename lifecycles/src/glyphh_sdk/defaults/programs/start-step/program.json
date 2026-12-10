@@ -1,0 +1,25 @@
+{
+  "id": "glyphh/start-step",
+  "version": "1.0.0",
+  "title": "Start a step",
+  "summary": "Start a stage's or a plan step's branch from the default branch, named as the lifecycle says, and mark the step doing.",
+  "kinds": ["build", "requirements", "architecture", "components", "prd", "ux", "plan"],
+  "inputs": {
+    "step": {"type": "string", "max": 63, "pattern": "[a-z0-9][a-z0-9-]*", "about": "The plan step's id, or the stage's"},
+    "kind": {"type": "string", "required": false, "max": 20, "about": "The branch kind: feat (the default), fix, chore or docs"},
+    "ticket": {"type": "string", "required": false, "max": 40, "about": "The ticket key, where the lifecycle wants one"}
+  },
+  "outputs": {
+    "branch": {"type": "string"}
+  },
+  "steps": [
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "branch", "kind": "git", "action": "branch", "title": "Start the branch from the default branch"},
+    {"id": "mark", "kind": "glyphh", "title": "Mark the step doing"}
+  ],
+  "edges": [["permit", "branch"], ["branch", "mark"]],
+  "git": {"actions": ["branch"], "files": {"write": []}},
+  "standards": [],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

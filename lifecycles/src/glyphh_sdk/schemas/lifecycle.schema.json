@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glyphh.ai/schemas/lifecycle.schema.json",
+  "title": "Glyphh lifecycle (lifecycle.json)",
+  "description": "A versioned lifecycle: stages, edges, gates and a git strategy (docs/specs/lifecycles.md, section 4). The graph's own rules (one start, every stage reachable, every path ends at a release, fail and return edges point backwards) and the baseline are checked beside this schema.",
+  "type": "object",
+  "required": ["id", "version", "baseline", "start", "stages", "edges", "git"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {"$ref": "#/$defs/name"},
+    "version": {"$ref": "#/$defs/semver"},
+    "title": {"type": "string", "maxLength": 120},
+    "summary": {"type": "string", "maxLength": 500},
+    "baseline": {"type": "string", "pattern": "^glyphh/baseline@[0-9]+$"},
+    "start": {"$ref": "#/$defs/id"},
+    "stages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/stage"}},
+    "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}},
+    "git": {"$ref": "#/$defs/git"},
+    "upgrade": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"stages": {"type": "object", "additionalProperties": {"$ref": "#/$defs/id"}}}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$"},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z][a-z0-9-]{0,62}$"},
+    "semver": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+    "kind": {
+      "enum": ["start", "requirements", "architecture", "components", "prd", "ux", "plan", "build", "judge",
+               "approval", "release", "external", "custom"]
+    },
+    "artifact": {
+      "enum": ["requirements", "architecture", "components", "prd", "plan", "ux", "design-system", "blueprint"]
+    },
+    "action": {"enum": ["branch", "commit", "push", "pull_request", "merge", "tag"]},
+    "program": {"type": "string", "pattern": "^([a-z0-9][a-z0-9-]{0,62}/)?[a-z][a-z0-9-]{0,62}$"},
+    "stage": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "title": {"type": "string", "maxLength": 120},
+        "about": {"type": "string", "maxLength": 2000},
+        "kind": {"$ref": "#/$defs/kind"},
+        "reads": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/artifact"}},
+        "writes": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/artifact"}},
+        "approves": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/artifact"}},
+        "gates": {"type": "array", "items": {"$ref": "#/$defs/gate"}},
+        "programs": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/program"}},
+        "git": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/action"}},
+        "repeat": {"enum": ["per_step", "once"]},
+        "external": {"$ref": "#/$defs/external"}
+      },
+      "if": {"properties": {"kind": {"const": "external"}}},
+      "then": {"required": ["external"]},
+      "else": {"not": {"required": ["external"]}}
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref": "#/$defs/id"},
+        "to": {"$ref": "#/$defs/id"},
+        "on": {"enum": ["pass", "fail", "return"]}
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["artifact", "check", "standards", "approval", "evidence"]},
+        "types": {"type": "array", "items": {"$ref": "#/$defs/artifact"}},
+        "check": {"enum": ["code_check", "pipeline_scan", "ux_check", "ux_verify", "lock"]},
+        "standards": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}},
+        "count": {"type": "integer", "minimum": 1},
+        "by": {"enum": ["member", "admin"]},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["check", "deployment", "ticket", "url"]},
+        "name": {"type": "string"},
+        "conclusion": {"type": "string"},
+        "environment": {"type": "string"},
+        "url": {"type": "string", "pattern": "^https://"},
+        "status": {"type": "integer"},
+        "text": {"type": "string"},
+        "within_seconds": {"type": "integer", "minimum": 1}
+      }
+    },
+    "external": {
+      "type": "object",
+      "required": ["action", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {"type": "string", "maxLength": 2000},
+        "evidence": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/evidence"}}
+      }
+    },
+    "git": {
+      "type": "object",
+      "required": ["default_branch"],
+      "additionalProperties": false,
+      "properties": {
+        "default_branch": {"type": "string", "minLength": 1},
+        "branches": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {"type": "string", "minLength": 1},
+            "kinds": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}},
+            "from": {"type": "string"}
+          }
+        },
+        "tickets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "required": {"type": "boolean"},
+            "pattern": {"type": "string"},
+            "in": {"type": "array", "items": {"enum": ["branch", "pr_title", "commit"]}}
+          }
+        },
+        "commits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "format": {"enum": ["conventional", "plain"]},
+            "ticket": {"type": "boolean"},
+            "max_files": {"type": "integer", "minimum": 1}
+          }
+        },
+        "pull_requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {"type": "string"},
+            "github_reviews": {"type": "integer", "minimum": 0},
+            "template": {"type": ["string", "null"]}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {"enum": ["squash", "rebase", "merge"]},
+            "delete_branch": {"type": "boolean"}
+          }
+        },
+        "tags": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"format": {"type": "string", "pattern": "\\{semver\\}"}}
+        },
+        "order": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": {"type": "string"},
+            "version": {"type": "string"},
+            "within_minutes": {"type": "integer", "minimum": 1},
+            "deploy": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": ["environment"],
+                "additionalProperties": false,
+                "properties": {"environment": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

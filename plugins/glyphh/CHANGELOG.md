@@ -2,6 +2,19 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.8.0 — 2026-12-10
+
+Lifecycles and programs, the build agent's side (docs/specs/lifecycles.md in glyphh-ai/server). A `PreToolUse`
+hook (`hooks/register.ts`): in a repository with `.glyphh/project.json` in it or above it, `git commit`, `git push`,
+`git merge`, `git tag`, `git rebase` onto the default branch, `git cherry-pick`, `git revert`, `gh pr create`,
+`gh pr merge`, `gh release create` and `gh api` writes to pull requests, merges, tags and releases are refused, each
+naming the program to run instead; and nothing writes into `.glyphh/glyphh/` anywhere. Elsewhere the hook does
+nothing. The `glyphh` skill has the lifecycle's tools (`stage`, `stage_advance`, `lifecycles`, `lifecycle`,
+`lifecycle_view`, `programs`, `program`, `program_view`, `revisions`, `revision`, `git_history`, `project_repos`,
+`project_repo_add`, `releases`, `release`) and runs git only through Glyphh's programs (start-step, commit, sync,
+open-pr, stage-advance, merge, release, glyphh-init, glyphh-update), which ship in `glyphh-sdk`
+(`lifecycles/` in this repository).
+
 ## 6.7.0 — 2026-12-09
 
 Connecting the repository is a step of the build, done in a panel. With a `repo`, the plan's first step is

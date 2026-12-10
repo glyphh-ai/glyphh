@@ -1,0 +1,28 @@
+{
+  "id": "glyphh/commit",
+  "version": "1.0.0",
+  "title": "Commit",
+  "summary": "Commit the named files on the step's branch, the message as the lifecycle says; with artifacts, write their latest revisions to .glyphh/artifacts/ first.",
+  "kinds": ["build", "requirements", "architecture", "components", "prd", "ux", "plan"],
+  "inputs": {
+    "message": {"type": "string", "max": 100, "about": "What the commit does, in a line"},
+    "files": {"type": "array", "items": "string", "required": false, "max": 200, "about": "The paths to commit"},
+    "artifacts": {"type": "array", "items": "string", "required": false, "max": 8, "about": "Artifact types to write from Glyphh and commit"},
+    "type": {"type": "string", "required": false, "max": 20, "about": "The conventional commit type: feat (the default), fix, docs, chore, …"},
+    "ticket": {"type": "string", "required": false, "max": 40}
+  },
+  "outputs": {
+    "commit": {"type": "string"},
+    "files": {"type": "array", "items": "string"}
+  },
+  "steps": [
+    {"id": "artifacts", "kind": "glyphh", "title": "Write the artifacts' latest revisions"},
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "commit", "kind": "git", "action": "commit", "title": "Commit the named files"}
+  ],
+  "edges": [["artifacts", "permit"], ["permit", "commit"]],
+  "git": {"actions": ["commit"], "files": {"write": ["**"]}},
+  "standards": [],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

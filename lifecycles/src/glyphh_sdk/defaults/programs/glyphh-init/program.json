@@ -1,0 +1,27 @@
+{
+  "id": "glyphh/glyphh-init",
+  "version": "1.0.0",
+  "title": "Set up the repository",
+  "summary": "Commit the .glyphh/ that `glyphh-sdk init` wrote on its own branch, and open its pull request.",
+  "kinds": ["start"],
+  "inputs": {
+    "summary": {"type": "string", "required": false, "max": 120}
+  },
+  "outputs": {
+    "branch": {"type": "string"},
+    "number": {"type": "integer"},
+    "url": {"type": "string"}
+  },
+  "steps": [
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "branch", "kind": "git", "action": "branch", "title": "Start the set-up branch"},
+    {"id": "commit", "kind": "git", "action": "commit", "title": "Commit .glyphh/"},
+    {"id": "push", "kind": "git", "action": "push", "title": "Push the branch"},
+    {"id": "open", "kind": "glyphh", "action": "pull_request", "title": "Open the pull request"}
+  ],
+  "edges": [["permit", "branch"], ["branch", "commit"], ["commit", "push"], ["push", "open"]],
+  "git": {"actions": ["branch", "commit", "push", "pull_request"], "files": {"write": [".glyphh/**"]}},
+  "standards": [],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

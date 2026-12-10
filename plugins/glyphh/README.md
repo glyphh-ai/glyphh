@@ -1,6 +1,6 @@
 # glyphh
 
-The Glyphh plugin for Claude Code, 6.7.0 (release notes: [CHANGELOG.md](CHANGELOG.md)): architectures for what you
+The Glyphh plugin for Claude Code, 6.8.0 (release notes: [CHANGELOG.md](CHANGELOG.md)): architectures for what you
 want to build.
 
 Tell Claude what you want to build. It asks what it needs to, works out the architecture ("how would Timmerman
@@ -24,8 +24,11 @@ that reads email and files into our Salesforce."*
 | The glyphh skill ([`skills/glyphh/SKILL.md`](skills/glyphh/SKILL.md)) | How Claude works the connector: get the requirements straight, read the document's format, design the layers bottom to top with a traced request, make the project as a draft, fill in the architecture, mark it ready and give you its link; and what each refusal means |
 | The reference architecture ([`skills/enterprise-ai-architecture`](skills/enterprise-ai-architecture)) | The enterprise AI reference architecture Claude designs from: seven layers, the products in each, the rules between them, a traced request, and the page that draws it in 3D. A copy, unchanged, of the skill in [glyphh-ai/enterprise-ai-architecture](https://github.com/glyphh-ai/enterprise-ai-architecture) |
 
-The plugin has no hooks, runs no program on your computer and writes no file. What it sends goes to
-`api.glyphh.ai`, through the connector, when Claude calls one of its tools.
+| The lifecycle hook ([`hooks/register.ts`](hooks/register.ts)) | In a repository that follows a Glyphh lifecycle (a `.glyphh/project.json` in it or above it), refuses raw `git commit`, `git push`, `git merge`, `git tag`, `git rebase` onto the default branch, `gh pr create`, `gh pr merge` and `gh release create` (and their equivalents), and any write into `.glyphh/glyphh/`, naming the Glyphh program to run instead. Anywhere else it does nothing |
+
+The plugin runs no program on your computer and writes no file; its hook only reads the command Claude is about to
+run. The programs it points to are Glyphh's, run with `uv` from the repository's `.glyphh/` on `glyphh-sdk`. What
+the plugin sends goes to `api.glyphh.ai`, through the connector, when Claude calls one of its tools.
 
 In claude.ai and the Claude apps there are no plugins: add a custom connector with the address
 `https://api.glyphh.ai/mcp` in Settings, Connectors.

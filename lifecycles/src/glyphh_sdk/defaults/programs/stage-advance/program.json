@@ -1,0 +1,21 @@
+{
+  "id": "glyphh/stage-advance",
+  "version": "1.0.0",
+  "title": "Advance the stage",
+  "summary": "Ask Glyphh to gate the current stage at the head commit, and report each gate with what it lacks.",
+  "kinds": ["start", "requirements", "architecture", "components", "prd", "ux", "plan", "build", "judge", "approval", "release", "external", "custom"],
+  "inputs": {},
+  "outputs": {
+    "stage": {"type": "string"},
+    "status": {"type": "string"},
+    "gates": {"type": "array", "items": "string"}
+  },
+  "steps": [
+    {"id": "gate", "kind": "glyphh", "title": "Gate the stage at the head commit"}
+  ],
+  "edges": [],
+  "git": {"actions": [], "files": {"write": []}},
+  "standards": [],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

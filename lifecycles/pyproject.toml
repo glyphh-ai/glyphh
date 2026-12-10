@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "glyphh-sdk"
+version = "1.0.0"
+license = "Apache-2.0"
+description = "Run Glyphh lifecycle programs: permits from Glyphh, git within a program's allowance, hash-locked defaults."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["jsonschema>=4.21"]
+classifiers = [
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3.12",
+]
+
+[project.scripts]
+glyphh-sdk = "glyphh_sdk.cli:main"
+
+[project.urls]
+Homepage = "https://glyphh.ai"
+Repository = "https://github.com/glyphh-ai/glyphh"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/glyphh_sdk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=glyphh_sdk --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+# The default programs run in a child process, through `glyphh-sdk run` in the tests; their lines are counted there.
+omit = ["*/defaults/programs/*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C90", "PL"]
+ignore = ["PLR2004", "PLR0913", "PLR0917", "PLC0415"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 40

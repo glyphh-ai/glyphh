@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glyphh.ai/schemas/release.schema.json",
+  "title": "Glyphh release manifest (.glyphh/releases/<version>.json)",
+  "description": "A project release: the tag and commit of each repository, by its name in project.json (docs/specs/lifecycles.md, section 3.1).",
+  "type": "object",
+  "required": ["version", "tags", "commits"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "version": {"type": "string", "minLength": 1},
+    "tags": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+    "commits": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{7,64}$"}},
+    "plan_steps": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -35,6 +35,9 @@ export const TOOLS = [
   'design_system_update', 'design_system_delete', 'project_design_system', 'design_system_view', 'stack_format', 'stack', 'code_check', 'pipeline_scan',
   'pipeline', 'dependencies', 'pipeline_risk_update', 'pipeline_view', 'dependencies_view', 'verified_check',
   'whoami', 'plan', 'usage', 'plans', 'upgrade', 'billing_portal', 'members', 'invite',
+  // lifecycles and programs (docs/specs/lifecycles.md, section 16)
+  'stage', 'stage_advance', 'lifecycles', 'lifecycle', 'lifecycle_view', 'programs', 'program', 'program_view',
+  'revisions', 'revision', 'git_history', 'project_repos', 'project_repo_add', 'releases', 'release',
 ];
 // Arguments, fields of an answer, values, and names that are not tools. `plan` and `invite` are tools too.
 const WORDS = [
@@ -52,6 +55,8 @@ const WORDS = [
   'files', 'risk', 'accepted', 'unverified', 'watermark', 'genuine', 'revoked', 'forged',
   // design systems
   'from_design_system', 'tokens', 'decisions', 'patterns', 'remove_patterns',
+  // lifecycles and programs
+  'type', 'number', 'version', 'held', 'uv', 'branch', 'lock',
 ];
 
 const problems = [];

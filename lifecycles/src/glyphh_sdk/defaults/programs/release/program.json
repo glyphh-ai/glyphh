@@ -1,0 +1,25 @@
+{
+  "id": "glyphh/release",
+  "version": "1.0.0",
+  "title": "Release",
+  "summary": "Ask Glyphh to tag each changed repository at its default branch's head, in the lifecycle's order, and open the release manifest's pull request in the home.",
+  "kinds": ["release"],
+  "inputs": {
+    "version": {"type": "string", "required": false, "max": 40, "about": "The project's version; Glyphh makes it from the lifecycle when left out"}
+  },
+  "outputs": {
+    "version": {"type": "string"},
+    "tags": {"type": "array", "items": "string"},
+    "manifest": {"type": "string", "required": false}
+  },
+  "steps": [
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "tag", "kind": "glyphh", "action": "tag", "title": "Glyphh tags each repository in order"},
+    {"id": "manifest", "kind": "glyphh", "action": "pull_request", "title": "The manifest's pull request in the home"}
+  ],
+  "edges": [["permit", "tag"], ["tag", "manifest"]],
+  "git": {"actions": ["tag"], "files": {"write": []}},
+  "standards": ["deploys-are-repeatable"],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

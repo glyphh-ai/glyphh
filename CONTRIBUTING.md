@@ -43,10 +43,19 @@ ours too, goes through a pull request.
 - Run `claude plugin validate --strict plugins/glyphh` and `sh plugins/glyphh/tests/check.sh`. CI runs both
   (`.github/workflows/plugins.yml`).
 
+## glyphh-sdk (`lifecycles/`)
+
+- Run `uv run --group dev ruff check src tests` and `uv run --group dev pytest` in `lifecycles/`. CI runs both on
+  macOS, Linux and Windows (`.github/workflows/sdk.yml`).
+- Glyphh's defaults (`src/glyphh_sdk/defaults/`) are published and hash locked: a change to one is a new release
+  of the defaults, with its hashes added to `src/glyphh_sdk/published.json` and every earlier release's kept
+  (`lifecycles/README.md` says how).
+
 ## Releases
 
 Only Glyphh maintainers release. This repository is the plugin's marketplace, so a merge to `main` is the plugin's
-release. Nothing here publishes a package: the SDKs are published from glyphh-ai/rrotor.
+release. `glyphh-sdk` is published to PyPI by a maintainer from `lifecycles/` (`uv build`, then `uv publish`); the
+rrotor SDKs (`glyphh` on PyPI, `@glyphh-ai/glyphh` on npm) are published from glyphh-ai/rrotor.
 
 ## Licence
 
