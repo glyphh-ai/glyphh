@@ -21,13 +21,14 @@ export function gitParts(words: string[]): { sub: string; args: string[]; dir?: 
   if (!words.length || base(words[0]) !== 'git') return undefined
   let i = 1
   let dir: string | undefined
-  while (i < words.length && words[i].startsWith('-')) {
-    const opt = words[i]
+  while (words[i]?.startsWith('-')) {
+    const opt = words[i] ?? ''
     if (opt === '-C') dir = words[i + 1]
     i += GIT_VALUE_OPTIONS.has(opt) ? 2 : 1
   }
-  if (i >= words.length) return undefined
-  return { sub: words[i], args: words.slice(i + 1), dir }
+  const sub = words[i]
+  if (sub === undefined) return undefined
+  return { sub, args: words.slice(i + 1), dir }
 }
 
 function ontoDefault(args: string[]): boolean {
@@ -70,7 +71,7 @@ function ghHit(words: string[]): Hit | undefined {
   const [group, verb] = words.slice(1)
   if (group === 'pr' && verb === 'create') return { did: 'gh pr create', program: 'open-pr' }
   if (group === 'pr' && verb === 'merge') return { did: 'gh pr merge', program: 'merge' }
-  if (group === 'release' && ['create', 'edit', 'delete', 'upload'].includes(verb)) {
+  if (group === 'release' && verb !== undefined && ['create', 'edit', 'delete', 'upload'].includes(verb)) {
     return { did: `gh release ${verb}`, program: 'release' }
   }
   if (group === 'api') return ghApiHit(words.slice(2))

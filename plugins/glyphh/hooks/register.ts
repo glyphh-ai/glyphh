@@ -49,7 +49,7 @@ export const register: Register = (on) => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  on('tool.call', { tool: ['Edit', 'Write', 'MultiEdit'] }, ($, e, next) => {
+  on('tool.call', { tool: ['Edit', 'Write'] }, ($, e, next) => {
     const path = String((e as { file_path?: unknown }).file_path ?? '')
     return DEFAULTS_DIR.test(path) ? { deny: refusal({ did: 'a write', program: 'glyphh-update' }) } : next(e)
   }).catch(($, e, next) => next(e))

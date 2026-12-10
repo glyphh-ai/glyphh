@@ -50,8 +50,8 @@ test('writes into .glyphh/glyphh/ are refused', () => {
 })
 
 test('the directory a command names is kept', () => {
-  expect(check('cd ../web && git push')[0].dir).toBe('../web')
-  expect(check('git -C /srv/api commit')[0].dir).toBe('/srv/api')
+  expect(check('cd ../web && git push')[0]?.dir).toBe('../web')
+  expect(check('git -C /srv/api commit')[0]?.dir).toBe('/srv/api')
   expect(resolve('/a/b', '../c')).toBe('/a/c')
   expect(resolve('/a/b', '/x')).toBe('/x')
   expect(resolve('/a/b')).toBe('/a/b')

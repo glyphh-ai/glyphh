@@ -47,7 +47,7 @@ export function commands(line: string): Simple[] {
   const s: State = { out: [], words: [], writes: [], word: '', quoted: false, redirect: false }
   let i = 0
   while (i < line.length) {
-    const c = line[i]
+    const c = line[i] ?? ''
     if (c === "'" || c === '"') i = quoted(line, i + 1, c, s)
     else if (c === '\\' && i + 1 < line.length) {
       if (line[i + 1] !== '\n') s.word += line[i + 1]
@@ -78,18 +78,19 @@ const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh'])
 
 export function unwrap(cmd: Simple): Simple[] {
   let words = cmd.words
-  while (words.length && (WRAPPERS.has(base(words[0])) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]))) {
+  while (words.length && (WRAPPERS.has(base(words[0])) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] ?? ''))) {
     words = words.slice(1)
-    while (words.length && words[0].startsWith('-') && !SHELLS.has(base(words[0]))) words = words.slice(1)
+    while (words[0]?.startsWith('-') && !SHELLS.has(base(words[0]))) words = words.slice(1)
   }
   const c = words.indexOf('-c')
-  if (words.length && SHELLS.has(base(words[0])) && c > 0 && c + 1 < words.length) {
-    return commands(words[c + 1]).flatMap(unwrap)
+  const inner = words[c + 1]
+  if (SHELLS.has(base(words[0])) && c > 0 && inner !== undefined) {
+    return commands(inner).flatMap(unwrap)
   }
   return [{ words, writes: cmd.writes }]
 }
 
-export function base(word: string): string {
-  const parts = word.split(/[\\/]/)
-  return parts[parts.length - 1].replace(/\.exe$/i, '')
+export function base(word: string | undefined): string {
+  const parts = (word ?? '').split(/[\\/]/)
+  return (parts[parts.length - 1] ?? '').replace(/\.exe$/i, '')
 }
