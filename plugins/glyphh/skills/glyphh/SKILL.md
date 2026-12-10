@@ -138,6 +138,8 @@ check in because that is how the person sees the build and can stop it.
 | `plan_step` | `slug`, `step`, `status`, `note` (optional) | Move one step of the plan: `doing`, `done`, `skipped`, `todo` |
 | `build_note` | `slug`, `title`, `detail` (optional) | A note on the timeline for the person watching |
 | `build_events` | `slug` | The timeline, newest last |
+| `repo_connect` | `slug` | Show, in a panel, whether Glyphh's GitHub App can read the repository, and the way to install it; it checks again by itself |
+| `repo_access` | `slug` | Whether Glyphh can read the repository now: `can_read`, `reason`, `install_url` |
 | `repo_commits`, `repo_tree`, `repo_file` | `slug`, and a `path` for the last two | What is pushed to the project's GitHub repository, read by Glyphh |
 | `audit_start` | `slug`, `commit` (optional), `areas` (optional) | Opens an audit and answers the standards to judge and what was planned |
 | `audit_finding` | `slug`, `audit`, `standard`, `verdict`, `severity`, `title`, `detail`, `evidence` | One standard judged |
@@ -146,6 +148,7 @@ check in because that is how the person sees the build and can stop it.
 | `finding_update` | `slug`, `id`, `status` | A finding `open`, `accepted` or `fixed` |
 | `verification_request`, `verification` | `slug` | Ask Glyphh to verify the build; how the request stands |
 | `project_view`, `plan_view`, `audit_view` | `slug` | Show the build's dashboard, plan or audit in the conversation |
+| `workplan_view` | `slug` | Show the work plan, watched live: every step, what it waits on, its time and who started it |
 
 The flow:
 
@@ -155,26 +158,44 @@ The flow:
    fits, design it yourself as above.
 2. **Design to the standards.** Read `standards` before you write the design. Keep the design in the project
    (`project_update` with `design`, Markdown), and the plan too (`project_update` with `plan`: `phases`, each with
-   `steps`, each step with an `id`, a `title`, a `status` and the `standards` it must meet). Set `repo` to the
-   GitHub repository the build is in ("owner/name").
-3. **Check in while you build.** Call `build_checkin` at the start of every plan step and before anything hard to
-   undo (a deploy, a migration, deleting files, a force push). If it answers a `hold`, a person has asked the build
+   `steps`, each step with an `id`, a `title`, a `status` and the `standards` it must meet). A step waits on the
+   step before it in its phase; when it waits on others (a step in another phase, or two at once), name them in
+   `after`, a list of step ids (`[]` waits on nothing). An `after` naming no step, or steps waiting on each other in
+   a circle, is refused. Set `repo` to the GitHub repository the build is in ("owner/name").
+3. **Connect the repository first.** With a `repo`, the plan's first step is Glyphh's own `connect-repo` ("Connect
+   the repository"): Glyphh adds it when the plan lacks it, so leave it in. Treat it as the first step of the build:
+   call `repo_connect`, which shows the person a panel with the repository, whether Glyphh's GitHub App can read it
+   and an Install on GitHub button (or the way to add the repository to the App, or to link GitHub). The panel
+   checks again by itself and says when it is connected; call `repo_access` to see, and carry on once `can_read`
+   is true (the step is then done by itself). **Never ask in chat whether the App is installed**, and never offer
+   "installed, keep going" choices: the panel is the question. The same rule holds for anything the person must do
+   outside Claude that Glyphh can check: show its panel and wait for it there. When `build_checkin`, `plan_step`
+   or a read of the repository answers that Glyphh cannot read it (`repo`, `repo_unreadable`,
+   `repo_not_reachable`), the next thing to do is `repo_connect`.
+4. **Check in while you build.** Call `build_checkin` at the start of every plan step and before anything hard to
+   undo (a deploy, a migration, deleting files, a force push). **The person watches the build in Claude:** the
+   moment a build starts or resumes (your first `build_checkin`, or the first `plan_step` to `doing`), call
+   `workplan_view` so the work plan panel is open in the conversation, and give the person the project's Dashboard
+   link once (`watch.dashboard` in the answer). Keep that panel as the place they watch: it refreshes itself, so do
+   not open it again after each step. If `build_checkin` answers a `hold`, a person has asked the build
    to stop for review: stop, tell them it is on hold and why, and do nothing more on the project until they lift
    it. Otherwise carry on with `next`. Move steps with `plan_step` as you start and finish them, and leave a
    `build_note` for a decision the person should see or a place where the build differs from the plan.
-4. **Audit.** When the build or a phase is done, call `audit_start`. Judge every standard it answers against the
+5. **Audit.** When the build or a phase is done, call `audit_start`. Judge every standard it answers against the
    code on this machine, honestly, citing files and lines as `evidence`; record each with `audit_finding` (a
    `verdict` of `pass`, `partial`, `fail` or `not_applicable`); close with `audit_finish`. Fix what failed, mark it
    with `finding_update`, and audit again. An audit that passes everything without evidence is worth nothing to
    the person: when you are not sure, say `partial` and why.
-5. **Glyphh Verified.** Only when the person wants the mark: `verification_request` asks Glyphh's own reviewers to
+6. **Glyphh Verified.** Only when the person wants the mark: `verification_request` asks Glyphh's own reviewers to
    verify the build. It needs the `repo` connected, a finished audit, the org's admin, and a plan that includes it.
    A Glyphh reviewer then reads the code through Glyphh's GitHub App and judges every standard; you never verify
    your own build. `verification` says how it stands.
 
 **Showing the build.** When the person asks to see how the build is going, the plan or the audit, call
 `project_view`, `plan_view` or `audit_view`: they open Glyphh's own panel in the conversation, live, with a Stop for
-review button the person can press. Never draw these yourself.
+review button the person can press. `workplan_view` shows the plan as a live list: every step with its status
+(blocked while a step it waits on is not done), what it waits on, its standards, screens verified, open findings,
+its time and who started it. Never draw these yourself.
 
 ## The UX design: screens the build must match
 
