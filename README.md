@@ -21,7 +21,7 @@ this?"* Claude asks what it needs to, designs the architecture in layers with on
 keeps it as a project in your org. You open it on the platform, [platform.glyphh.ai](https://platform.glyphh.ai):
 the home is the 3D viewer, `/projects` lists your projects, `/projects/{slug}` shows one.
 
-The plugin ([`plugins/glyphh`](plugins/glyphh), 6.6.0) holds the Glyphh connector (one MCP server at
+The plugin ([`plugins/glyphh`](plugins/glyphh), 6.7.0) holds the Glyphh connector (one MCP server at
 `https://api.glyphh.ai/mcp`, signed in with your Glyphh account), the skill that works it, and the enterprise AI
 reference architecture it designs from. In claude.ai and the Claude apps, add a custom connector with that address
 instead. Its README says the rest: [`plugins/glyphh/README.md`](plugins/glyphh/README.md).

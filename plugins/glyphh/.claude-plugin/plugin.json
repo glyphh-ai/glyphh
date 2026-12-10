@@ -1,6 +1,6 @@
 {
   "name": "glyphh",
-  "version": "6.6.0",
+  "version": "6.7.0",
   "description": "Architectures for what you want to build, from Glyphh: tell Claude what you want to build and get the architecture back, \"how would Timmerman build this\", kept as a project you open in 3D on the Glyphh platform. The Glyphh connector, the skill that works it, and the enterprise AI reference architecture it designs from.",
   "author": {
     "name": "Glyphh AI",

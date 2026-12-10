@@ -2,6 +2,17 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.7.0 — 2026-12-09
+
+Connecting the repository is a step of the build, done in a panel. With a `repo`, the plan's first step is
+Glyphh's own `connect-repo`, done only once Glyphh's GitHub App can read the repository. `repo_connect` shows the
+person a panel with the repository and an Install on GitHub button (or the way to add the repository to the App,
+or to link GitHub); it checks again by itself and says when it is connected. `repo_access` says whether Glyphh
+can read it. The `glyphh` skill never asks in chat whether the App is installed: it shows the panel and waits, and
+does the same for anything else the person does outside Claude that Glyphh can check. And the person watches the
+build: the skill opens `workplan_view` the moment a build starts or resumes, keeps it as the place to watch, and
+gives the project's Dashboard link once.
+
 ## 6.6.0 — 2026-12-09
 
 The work plan, watched live. `workplan_view` opens the plan as a live list in the conversation: every step with
