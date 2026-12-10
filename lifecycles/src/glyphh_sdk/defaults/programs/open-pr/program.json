@@ -1,0 +1,25 @@
+{
+  "id": "glyphh/open-pr",
+  "version": "1.0.0",
+  "title": "Open a pull request",
+  "summary": "Push the step's branch and open its pull request, titled as the lifecycle says.",
+  "kinds": ["build", "requirements", "architecture", "components", "prd", "plan"],
+  "inputs": {
+    "summary": {"type": "string", "max": 120},
+    "body": {"type": "string", "required": false}
+  },
+  "outputs": {
+    "number": {"type": "integer"},
+    "url": {"type": "string"}
+  },
+  "steps": [
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "push", "kind": "git", "action": "push", "title": "Push the branch"},
+    {"id": "open", "kind": "glyphh", "action": "pull_request", "title": "Open the pull request"}
+  ],
+  "edges": [["permit", "push"], ["push", "open"]],
+  "git": {"actions": ["push", "pull_request"], "files": {"write": []}},
+  "standards": ["deploys-are-gated-and-reviewed"],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

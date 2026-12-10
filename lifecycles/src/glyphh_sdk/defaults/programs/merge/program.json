@@ -1,0 +1,24 @@
+{
+  "id": "glyphh/merge",
+  "version": "1.0.0",
+  "title": "Merge",
+  "summary": "Ask Glyphh to merge the pull request, which it does only with every gate passed and the approvals given.",
+  "kinds": ["approval"],
+  "inputs": {
+    "number": {"type": "integer", "about": "The pull request's number"}
+  },
+  "outputs": {
+    "merged": {"type": "boolean"},
+    "commit": {"type": "string", "required": false},
+    "url": {"type": "string", "required": false}
+  },
+  "steps": [
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "merge", "kind": "glyphh", "action": "merge", "title": "Glyphh merges the pull request"}
+  ],
+  "edges": [["permit", "merge"]],
+  "git": {"actions": ["merge"], "files": {"write": []}},
+  "standards": ["deploys-are-gated-and-reviewed"],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}

@@ -125,8 +125,9 @@ any of it by hand.
 
 Glyphh does more than keep the architecture: it governs the build against its standards, and the person watches it
 happen on the project's page or in the conversation. Glyphh runs no model. Every judgement is yours, made on this
-machine where the code is; Glyphh keeps what you planned, did and found. Nothing is forced on you by a hook: you
-check in because that is how the person sees the build and can stop it.
+machine where the code is; Glyphh keeps what you planned, did and found. You check in because that is how the
+person sees the build and can stop it; in a repository that follows a lifecycle, git itself goes through Glyphh's
+programs (below), and this plugin's hook refuses it by hand.
 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
@@ -196,6 +197,54 @@ The flow:
 review button the person can press. `workplan_view` shows the plan as a live list: every step with its status
 (blocked while a step it waits on is not done), what it waits on, its standards, screens verified, open findings,
 its time and who started it. Never draw these yourself.
+
+## The lifecycle and its programs
+
+A project follows one **lifecycle**, Glyphh's ADLC (`glyphh/adlc@1.0.0`) unless its org chose another: stages from
+requirements through architecture, components, PRD and UX, plan, build, judge and approval to release, each with
+the documents it reads and writes, its gates, the programs it allows and the git actions it allows. A repository
+that follows one holds `.glyphh/project.json`. In its home repository `.glyphh/` holds everything: Glyphh's defaults
+in `.glyphh/glyphh/` (read only and hash locked), the org's own lifecycles and programs, the artifacts and the
+release manifests. Every other repository of the project holds only a `project.json` pointing home.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `stage` | `slug` | Where the project is: the stage, what it reads and writes, the programs and git actions it allows, its gates and what each lacks, approvals pending, the hold |
+| `stage_advance` | `slug`, `commit` | Gate the current stage at a commit; every gate answered with what it lacks |
+| `lifecycles`, `lifecycle` | none; `id`, `version` (optional) | The lifecycles the org can follow, Glyphh's first; one whole |
+| `lifecycle_view` | `slug` or `id` | Shows a lifecycle's graph, or the project's place on it, in the conversation |
+| `programs`, `program`, `program_view` | none; `id` | The programs, one whole with its code, its graph shown |
+| `revisions`, `revision` | `slug`, `type`; `number` | An artifact's revisions; one whole, or two compared |
+| `git_history` | `slug` | Branches, commits, pull requests, merges and releases across the project's repositories, by stage and step |
+| `project_repos`, `project_repo_add` | `slug`; `repo`, `name` | The project's repositories, the home first; add one |
+| `releases`, `release` | `slug`; `version` | The project's releases; one with its tags and deployments |
+
+**Git goes through programs.** In a repository with `.glyphh/project.json`, never run `git commit`, `git push`,
+`git merge`, `git tag`, `git rebase` onto the default branch, `gh pr create`, `gh pr merge` or `gh release create`
+yourself, and never edit a file in `.glyphh/glyphh/`: the plugin's hook refuses them and names the program to run.
+Run the program instead, with `uv`, from the repository's root:
+
+| Program | Run | Does |
+| --- | --- | --- |
+| start-step | `uv run .glyphh/glyphh/programs/start-step/program.py --step <id>` | The step's branch from the default branch, named as the lifecycle says; the step goes doing |
+| commit | `… /commit/program.py --message "…" --files <path> …` (`--artifacts plan` writes an artifact's latest revision first) | Commits only the files named |
+| sync | `… /sync/program.py [--push]` | Merges the default branch into the step's branch |
+| open-pr | `… /open-pr/program.py --summary "…"` | Pushes and has Glyphh open the pull request |
+| stage-advance | `… /stage-advance/program.py` | Gates the stage at the head commit |
+| merge | `… /merge/program.py --number <n>` | Glyphh merges, only with every gate passed |
+| release | `… /release/program.py` | Glyphh tags each changed repository in order and opens the release manifest |
+| glyphh-init, glyphh-update | `uvx --from glyphh-sdk glyphh-sdk init …`, then `glyphh-sdk run glyphh-init`; `glyphh-sdk run glyphh-update` | Set up `.glyphh/`; move Glyphh's defaults to the latest, each by pull request |
+
+In a repository that is not the home, run a program by its name: `uvx --from glyphh-sdk glyphh-sdk run commit …`.
+The first program run signs the person in (`glyphh-sdk sign-in`, a device code they approve in the browser).
+
+Each program asks Glyphh for a permit before every git action, so it does only what the current stage allows. When
+one is refused, it prints `{"error": {"reason", "message"}}`: the message says what to run instead. `held`: a person
+stopped the build; stop and tell them. `stage`: the stage does not allow it; call `stage` and do what it lacks, or
+move on with `stage_advance`. `branch`: start the step with start-step. `lock`: a file in `.glyphh/glyphh/` was
+edited; restore it with glyphh-update, never by hand. Approving a stage and returning it are the person's, on the
+platform or in the `lifecycle_view` panel, never yours. A document can be written only in a stage that writes its
+type (`E_CONFLICT`, `reason: "stage"`): go back through the lifecycle, not around it.
 
 ## The UX design: screens the build must match
 

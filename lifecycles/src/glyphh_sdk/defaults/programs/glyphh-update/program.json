@@ -1,0 +1,26 @@
+{
+  "id": "glyphh/glyphh-update",
+  "version": "1.0.0",
+  "title": "Update Glyphh's defaults",
+  "summary": "Open a pull request that moves .glyphh/glyphh/ and the lock to Glyphh's latest defaults.",
+  "kinds": ["start", "requirements", "architecture", "components", "prd", "ux", "plan", "build", "judge", "approval", "release", "external", "custom"],
+  "inputs": {},
+  "outputs": {
+    "changed": {"type": "array", "items": "string"},
+    "number": {"type": "integer", "required": false},
+    "url": {"type": "string", "required": false}
+  },
+  "steps": [
+    {"id": "write", "kind": "check", "title": "Write the latest defaults and their lock"},
+    {"id": "permit", "kind": "glyphh", "title": "Ask Glyphh"},
+    {"id": "branch", "kind": "git", "action": "branch", "title": "Start the update branch"},
+    {"id": "commit", "kind": "git", "action": "commit", "title": "Commit the defaults and the lock"},
+    {"id": "push", "kind": "git", "action": "push", "title": "Push the branch"},
+    {"id": "open", "kind": "glyphh", "action": "pull_request", "title": "Open the pull request"}
+  ],
+  "edges": [["write", "permit"], ["permit", "branch"], ["branch", "commit"], ["commit", "push"], ["push", "open"]],
+  "git": {"actions": ["branch", "commit", "push", "pull_request"], "files": {"write": [".glyphh/glyphh/**", ".glyphh/glyphh.lock"]}},
+  "standards": [],
+  "python": ">=3.12",
+  "sdk": ">=1.0,<2"
+}
