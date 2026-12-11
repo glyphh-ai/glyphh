@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from conftest import FakeGlyphh
 
-from glyphh_sdk import auth, client
-from glyphh_sdk.errors import GlyphhError, PermitRefused, SignInNeeded
+from glyphh import auth, client
+from glyphh.errors import GlyphhError, PermitRefused, SignInNeeded
 
 
 def test_refusals_by_status() -> None:

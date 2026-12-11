@@ -1,4 +1,4 @@
-"""The `glyphh-sdk` command, and the SDK's own refusals around a program."""
+"""The `glyphh` command, and the SDK's own refusals around a program."""
 
 import json
 from pathlib import Path
@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from conftest import FakeGlyphh, git
 
-from glyphh_sdk import Program, cli, install, resources
-from glyphh_sdk.bounded import BoundGit, artifact_types
-from glyphh_sdk.context import Context, Permit
-from glyphh_sdk.errors import ContractRefused, GlyphhError
+from glyphh import Program, cli, install, resources
+from glyphh.bounded import BoundGit, artifact_types
+from glyphh.context import Context, Permit
+from glyphh.errors import ContractRefused, GlyphhError
 
 DEFAULTS = resources.defaults_root()
 
@@ -51,8 +51,8 @@ def test_sign_in_uses_the_project_server(fake: FakeGlyphh, home: Path, tmp_path:
 
 
 def context(fake: FakeGlyphh, home: Path, program: str = "open-pr") -> Context:
-    from glyphh_sdk import contract, hashing, project
-    from glyphh_sdk.client import Client
+    from glyphh import contract, hashing, project
+    from glyphh.client import Client
 
     folder = DEFAULTS / "programs" / program
     ctx = Context(project=project.load(home), contract=contract.load(folder), hash=hashing.program_dir_hash(folder),

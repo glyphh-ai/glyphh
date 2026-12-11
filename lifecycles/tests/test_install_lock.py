@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from glyphh_sdk import install, lock, project
-from glyphh_sdk.errors import ContractRefused, LockBroken, NotGoverned
+from glyphh import install, lock, project
+from glyphh.errors import ContractRefused, LockBroken, NotGoverned
 
 REPOS = [{"repo": "acme/demo", "name": "demo"}]
 
@@ -85,7 +85,7 @@ def test_the_lock_is_not_the_authority(tmp_path: Path) -> None:
     lock.write(folder, lock.make(folder / "glyphh", "1.0.0"))
     assert any("sync/program.py: edited" in p for p in lock.problems(folder))
     lock.write(folder, {"glyphh": "9.0.0", "files": {}})
-    assert lock.problems(folder) == ["Glyphh defaults 9.0.0 are newer than this SDK knows: upgrade glyphh-sdk"]
+    assert lock.problems(folder) == ["Glyphh defaults 9.0.0 are newer than this SDK knows: upgrade glyphh"]
     (folder / "glyphh.lock").unlink()
     with pytest.raises(LockBroken):
         lock.read(folder)

@@ -2,8 +2,8 @@
 
 import pytest
 
-from glyphh_sdk import cli_args, contract
-from glyphh_sdk.errors import ContractRefused
+from glyphh import cli_args, contract
+from glyphh.errors import ContractRefused
 
 FIELDS = {
     "summary": {"type": "string", "max": 5, "pattern": "[a-z]+"},

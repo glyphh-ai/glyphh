@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from glyphh_sdk import lifecycle, naming, resources
-from glyphh_sdk.errors import ContractRefused
+from glyphh import lifecycle, naming, resources
+from glyphh.errors import ContractRefused
 
 ADLC = json.loads((resources.defaults_root() / "lifecycles" / "adlc" / "lifecycle.json").read_text())
 

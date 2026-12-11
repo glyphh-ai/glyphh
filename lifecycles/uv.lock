@@ -132,8 +132,8 @@ wheels = [
 ]
 
 [[package]]
-name = "glyphh-sdk"
-version = "1.0.0"
+name = "glyphh"
+version = "7.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },

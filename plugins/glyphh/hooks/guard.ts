@@ -116,7 +116,7 @@ const USAGE: Record<Program, string> = {
 export function refusal(hit: Hit): string {
   const args = USAGE[hit.program]
   const run = `uv run .glyphh/glyphh/programs/${hit.program}/program.py ${args}`.trim()
-  const elsewhere = `uvx --from glyphh-sdk glyphh-sdk run ${hit.program} ${args}`.trim()
+  const elsewhere = `uvx glyphh run ${hit.program} ${args}`.trim()
   const why = hit.program === 'glyphh-update'
     ? "Glyphh's defaults in .glyphh/glyphh/ are read only and hash locked; they change only by the glyphh-update pull request."
     : `This repository follows its Glyphh lifecycle (.glyphh/project.json): ${hit.did} is not run by hand.`

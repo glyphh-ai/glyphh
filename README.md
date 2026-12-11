@@ -21,7 +21,7 @@ this?"* Claude asks what it needs to, designs the architecture in layers with on
 keeps it as a project in your org. You open it on the platform, [platform.glyphh.ai](https://platform.glyphh.ai):
 the home is the 3D viewer, `/projects` lists your projects, `/projects/{slug}` shows one.
 
-The plugin ([`plugins/glyphh`](plugins/glyphh), 6.8.0) holds the Glyphh connector (one MCP server at
+The plugin ([`plugins/glyphh`](plugins/glyphh), 6.8.1) holds the Glyphh connector (one MCP server at
 `https://api.glyphh.ai/mcp`, signed in with your Glyphh account), the skill that works it, and the enterprise AI
 reference architecture it designs from. In claude.ai and the Claude apps, add a custom connector with that address
 instead. Its README says the rest: [`plugins/glyphh/README.md`](plugins/glyphh/README.md).
@@ -35,7 +35,7 @@ Up to plugin 5.0.0 and SDK 7.0.0 this repository held the clients of a rrotor yo
 |---|---|
 | The rrotor plugin (was `plugins/glyphh` up to 5.0.0: the rrotor, programs, graph, publish, Ada and glyphh-cli skills, the panel, the file ledger) | `plugins/rrotor` there: `/plugin marketplace add glyphh-ai/rrotor`, then `/plugin install rrotor@rrotor` |
 | The `resume-screener` plugin | `plugins/resume-screener` there: `/plugin install resume-screener@rrotor` |
-| The SDKs and the `glyphh` command (`pip install glyphh`, `npm i @glyphh-ai/glyphh`) | `sdk/python` and `sdk/typescript` there; the package names are the same |
+| The rrotor client SDKs (`pip install rrotor`; `npm i @glyphh-ai/glyphh` until npm moves to `rrotor`) | `sdk/python` and `sdk/typescript` there. `glyphh` on PyPI is now this repository's lifecycle kit (7.0.0 and later); the Ada client it was up to 6.2.0 is retired |
 | The contract both SDKs are tested against | `contract` there |
 
 If you had `glyphh@glyphh` installed for your rrotor, install `rrotor@rrotor` to keep its skills and its command
@@ -67,7 +67,7 @@ The benchmarks below are experiments, not validated production results.
 | Folder | What |
 |---|---|
 | [`plugins/glyphh`](plugins/glyphh) | The Glyphh plugin for Claude Code: the connector, the glyphh skill, and the reference architecture. [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) is its marketplace |
-| [`lifecycles`](lifecycles) | `glyphh-sdk`, the SDK Glyphh's lifecycle programs run on, with Glyphh's default lifecycle (`glyphh/adlc@1.0.0`) and programs, copied into a repository's `.glyphh/glyphh/`, and the JSON Schemas of `lifecycle.json` and `program.json` the server checks against too |
+| [`lifecycles`](lifecycles) | `glyphh` on PyPI (7.0.0 and later), the SDK Glyphh's lifecycle programs run on, with Glyphh's default lifecycle (`glyphh/adlc@1.0.0`) and programs, copied into a repository's `.glyphh/glyphh/`, and the JSON Schemas of `lifecycle.json` and `program.json` the server checks against too |
 | [`kernel`](kernel) | `glyphh_kernel` and `glyphh_spec`: Ada's engine itself, Python whose one dependency is numpy (Postgres/pgvector storage optional), plus its lexicon and tests. rrotor depends on it |
 | [`benchmarks`](benchmarks) | Ada against Claude on public data (Banking77, German Credit), plus earlier experiments in `benchmarks/research` |
 | [`demos/expenses`](demos/expenses) | The expense-approvals demo |

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glyphh.ai/schemas/lock.schema.json",
+  "title": "Glyphh lock (.glyphh/glyphh.lock)",
+  "description": "The release of Glyphh's defaults a project uses and the hash of each file under .glyphh/glyphh/: paths relative to .glyphh/ with forward slashes, hashes as glyphh.hashing.file_hash makes them.",
+  "type": "object",
+  "required": ["glyphh", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "glyphh": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "files": {
+      "type": "object",
+      "propertyNames": {"pattern": "^glyphh/[A-Za-z0-9_./-]+$"},
+      "additionalProperties": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+    }
+  }
+}

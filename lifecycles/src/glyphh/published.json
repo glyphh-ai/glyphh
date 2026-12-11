@@ -1,0 +1,23 @@
+{
+  "1.0.0": {
+    "glyphh/lifecycles/adlc/lifecycle.json": "sha256:52e150e44cf8fd08a797268634c9d35e2be95fef0059bece3a592f9a615615fb",
+    "glyphh/programs/commit/program.json": "sha256:e14d7dfe1163ae9667d3666a0ad171dc656c8bc2cd8a3ad3d26210551934ad8c",
+    "glyphh/programs/commit/program.py": "sha256:85af838b0ddbb1b701d5d4701cf367074f54f9c88d3eb266bdfc6246db92f329",
+    "glyphh/programs/glyphh-init/program.json": "sha256:09ef7c51f61f58af5f10c4f2b459e31522b4470d2f3f2768e14cdb97cede89d9",
+    "glyphh/programs/glyphh-init/program.py": "sha256:c17b32efcb5df1c83be59e321ef2f77ce8086ab151edcefa5d2ec37469b31086",
+    "glyphh/programs/glyphh-update/program.json": "sha256:f770aec35b36cae3c89aed27603447a085a34d564284fb1e537b3dcfe1a291bf",
+    "glyphh/programs/glyphh-update/program.py": "sha256:d80428a1b10f81abcc7d6ec193ea1924cfc45cc4e3a2891e4b2155ee00cbf44c",
+    "glyphh/programs/merge/program.json": "sha256:83761429dda60a67bf9938a730ebb7237a9bc3a3faf7e739fd83d20aaef2f5ec",
+    "glyphh/programs/merge/program.py": "sha256:a1e68453d785a309dbdd7cbeb4189c6ce84986ab56325e161a824bc28c9838fc",
+    "glyphh/programs/open-pr/program.json": "sha256:358095ea4c6dbcf833282152de597c198cf4018fac387d7105f169dbd626a735",
+    "glyphh/programs/open-pr/program.py": "sha256:bd0f852e0a913edd0dee355b20d81f3c864fa45b19f77b451458aeeae8a0f7a7",
+    "glyphh/programs/release/program.json": "sha256:d3263c74e756c813071b83242498940ac7fc496b060cabf65bc41aad2aaeead3",
+    "glyphh/programs/release/program.py": "sha256:987f2cd166b14e06661d7a06017c6f325c9ce37daf6e7a197a922a18533fb921",
+    "glyphh/programs/stage-advance/program.json": "sha256:730f9a5b43d5b327a95113ab9296df0f4f2511f08a37ae98aacccbec0c9c3a41",
+    "glyphh/programs/stage-advance/program.py": "sha256:c954d1dfd15b8d4b113ebb1a8121376ebb83b41394f527f917d5c67bf47f726c",
+    "glyphh/programs/start-step/program.json": "sha256:a0f869f35d96dfc1fbaa7f4e77e1a46008c06370df92ce7a81287265d8769164",
+    "glyphh/programs/start-step/program.py": "sha256:8cdfb690f1464580971e50564da1c4cc209d743e83acf4e2d1f4086346b86a6e",
+    "glyphh/programs/sync/program.json": "sha256:90d1c088371346a1830c540254a69950eb38b7588e1c23257393f4ebc359c430",
+    "glyphh/programs/sync/program.py": "sha256:9dbea3049330e079ca965b157c8d0fab94693fefe97c95a9c503306d6dfa8557"
+  }
+}

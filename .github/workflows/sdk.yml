@@ -1,5 +1,5 @@
-# Checks glyphh-sdk (lifecycles/) on every push to main and every pull request that touches it: lint, then the
-# tests on macOS, Linux and Windows, since the programs run on all three. Nothing is published here.
+# Checks the glyphh SDK (lifecycles/) on every push to main and every pull request that touches it: lint, then the
+# tests on macOS, Linux and Windows, since the programs run on all three. Publishing is publish-sdk.yml's.
 name: sdk
 
 on:

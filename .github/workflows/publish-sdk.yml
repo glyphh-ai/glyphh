@@ -1,0 +1,56 @@
+# Publishes `glyphh` (lifecycles/) to PyPI when a tag `sdk-v<version>` is pushed. The tag must be
+# lifecycles/pyproject.toml's version. Trusted Publishing: the job's GitHub identity (this repository, this
+# workflow, the environment `pypi`) signs the publish, so no token is stored. PyPI's trusted publisher for the
+# project `glyphh` names exactly that.
+name: publish-sdk
+
+on:
+  push:
+    tags: ["sdk-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lifecycles
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: The tag is the package's version
+        run: |
+          version="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
+          module="$(grep -E '^__version__ = ' src/glyphh/__init__.py | cut -d'"' -f2)"
+          [ "${GITHUB_REF_NAME}" = "sdk-v${version}" ] && [ "${version}" = "${module}" ] || {
+            echo "tag ${GITHUB_REF_NAME}, pyproject ${version}, glyphh.__version__ ${module}"; exit 1; }
+      - name: Lint and tests
+        run: |
+          uv run --group dev ruff check src tests
+          uv run --group dev pytest
+      - name: Build
+        run: uv build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: lifecycles/dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/glyphh
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

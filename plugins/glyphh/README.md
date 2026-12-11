@@ -1,6 +1,6 @@
 # glyphh
 
-The Glyphh plugin for Claude Code, 6.8.0 (release notes: [CHANGELOG.md](CHANGELOG.md)): architectures for what you
+The Glyphh plugin for Claude Code, 6.8.1 (release notes: [CHANGELOG.md](CHANGELOG.md)): architectures for what you
 want to build.
 
 Tell Claude what you want to build. It asks what it needs to, works out the architecture ("how would Timmerman
@@ -27,7 +27,7 @@ that reads email and files into our Salesforce."*
 | The lifecycle hook ([`hooks/register.ts`](hooks/register.ts)) | In a repository that follows a Glyphh lifecycle (a `.glyphh/project.json` in it or above it), refuses raw `git commit`, `git push`, `git merge`, `git tag`, `git rebase` onto the default branch, `gh pr create`, `gh pr merge` and `gh release create` (and their equivalents), and any write into `.glyphh/glyphh/`, naming the Glyphh program to run instead. Anywhere else it does nothing |
 
 The plugin runs no program on your computer and writes no file; its hook only reads the command Claude is about to
-run. The programs it points to are Glyphh's, run with `uv` from the repository's `.glyphh/` on `glyphh-sdk`. What
+run. The programs it points to are Glyphh's, run with `uv` from the repository's `.glyphh/` on `glyphh` (PyPI). What
 the plugin sends goes to `api.glyphh.ai`, through the connector, when Claude calls one of its tools.
 
 In claude.ai and the Claude apps there are no plugins: add a custom connector with the address
@@ -42,7 +42,7 @@ org's, flat, never per seat. Ask Claude *"what plan am I on"* or *"upgrade to Pr
 
 Up to 5.0.0 this plugin was Claude Code working with a rrotor you host yourself (the rrotor, programs, graph,
 publish, Ada and glyphh-cli skills, the `/glyphh` panel, the file ledger). All of that moved, with the SDKs
-(`glyphh` on PyPI, `@glyphh-ai/glyphh` on npm) and their contract, to
+(now `rrotor` on PyPI; `@glyphh-ai/glyphh` on npm) and their contract, to
 [glyphh-ai/rrotor](https://github.com/glyphh-ai/rrotor):
 
 ```
