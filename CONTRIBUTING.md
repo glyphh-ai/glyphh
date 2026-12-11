@@ -18,7 +18,8 @@ Two things:
 not where the Glyphh server and platform are developed (those have their own repositories, `glyphh-ai/server` and
 `glyphh-ai/platform`), and changes to them are not taken here.
 
-The rrotor plugin, the SDKs (`glyphh` on PyPI, `@glyphh-ai/glyphh` on npm) and their contract moved to
+The rrotor plugin, the rrotor client SDKs (`rrotor` on PyPI; `@glyphh-ai/glyphh` on npm until it moves to `rrotor`)
+and their contract moved to
 [glyphh-ai/rrotor](https://github.com/glyphh-ai/rrotor): changes to those go there.
 
 ## How a change gets in
@@ -43,19 +44,20 @@ ours too, goes through a pull request.
 - Run `claude plugin validate --strict plugins/glyphh` and `sh plugins/glyphh/tests/check.sh`. CI runs both
   (`.github/workflows/plugins.yml`).
 
-## glyphh-sdk (`lifecycles/`)
+## The glyphh SDK (`lifecycles/`)
 
 - Run `uv run --group dev ruff check src tests` and `uv run --group dev pytest` in `lifecycles/`. CI runs both on
   macOS, Linux and Windows (`.github/workflows/sdk.yml`).
-- Glyphh's defaults (`src/glyphh_sdk/defaults/`) are published and hash locked: a change to one is a new release
-  of the defaults, with its hashes added to `src/glyphh_sdk/published.json` and every earlier release's kept
-  (`lifecycles/README.md` says how).
+- Glyphh's defaults (`src/glyphh/defaults/`) are published and hash locked: a change to one is a new release
+  of the defaults, with its hashes added to `src/glyphh/published.json` and every earlier release's kept
+  (`lifecycles/README.md` says how). glyphh-ai/server carries the same files byte for byte: change both together.
 
 ## Releases
 
 Only Glyphh maintainers release. This repository is the plugin's marketplace, so a merge to `main` is the plugin's
-release. `glyphh-sdk` is published to PyPI by a maintainer from `lifecycles/` (`uv build`, then `uv publish`); the
-rrotor SDKs (`glyphh` on PyPI, `@glyphh-ai/glyphh` on npm) are published from glyphh-ai/rrotor.
+release. `glyphh` on PyPI (the lifecycle kit in `lifecycles/`) is published by pushing a tag `sdk-v<version>` on
+`main` that matches `lifecycles/pyproject.toml`: `.github/workflows/publish-sdk.yml` builds it and publishes through
+PyPI Trusted Publishing (environment `pypi`). The rrotor client is `rrotor` on PyPI, published from glyphh-ai/rrotor.
 
 ## Licence
 

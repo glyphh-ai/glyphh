@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from glyphh_sdk import contract, hashing, lifecycle, lock, resources
+from glyphh import contract, hashing, lifecycle, lock, resources
 
 ROOT = resources.defaults_root()
 PROGRAMS = ["glyphh-init", "start-step", "commit", "sync", "open-pr", "stage-advance", "merge", "release",
@@ -20,7 +20,7 @@ def test_each_default_program_is_valid_and_named_glyphh(name: str) -> None:
     found = contract.load(ROOT / "programs" / name)
     assert found.id == f"glyphh/{name}"
     text = (ROOT / "programs" / name / "program.py").read_text()
-    assert text.startswith('# /// script\n# requires-python = ">=3.12"\n# dependencies = ["glyphh-sdk>=1.0,<2"]\n')
+    assert text.startswith('# /// script\n# requires-python = ">=3.12"\n# dependencies = ["glyphh>=7,<8"]\n')
     assert "@program.run" in text
 
 

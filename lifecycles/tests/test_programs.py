@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from conftest import FakeGlyphh, git
 
-from glyphh_sdk import cli
+from glyphh import cli
 
 
 def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture, root: Path, *argv: str) -> tuple[int, dict]:

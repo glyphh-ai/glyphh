@@ -2,6 +2,12 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.8.1 — 2026-12-11
+
+The lifecycle SDK is `glyphh` on PyPI (7.0.0), no longer `glyphh-sdk`: the hook's refusals and the `glyphh` skill
+name `uvx glyphh run <program> …`, `uvx glyphh init …` and `uvx glyphh sign-in`. Glyphh's default programs depend on
+`glyphh>=7,<8`.
+
 ## 6.8.0 — 2026-12-10
 
 Lifecycles and programs, the build agent's side (docs/specs/lifecycles.md in glyphh-ai/server). A `PreToolUse`

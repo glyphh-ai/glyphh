@@ -233,10 +233,10 @@ Run the program instead, with `uv`, from the repository's root:
 | stage-advance | `… /stage-advance/program.py` | Gates the stage at the head commit |
 | merge | `… /merge/program.py --number <n>` | Glyphh merges, only with every gate passed |
 | release | `… /release/program.py` | Glyphh tags each changed repository in order and opens the release manifest |
-| glyphh-init, glyphh-update | `uvx --from glyphh-sdk glyphh-sdk init …`, then `glyphh-sdk run glyphh-init`; `glyphh-sdk run glyphh-update` | Set up `.glyphh/`; move Glyphh's defaults to the latest, each by pull request |
+| glyphh-init, glyphh-update | `uvx glyphh init …`, then `uvx glyphh run glyphh-init`; `uvx glyphh run glyphh-update` | Set up `.glyphh/`; move Glyphh's defaults to the latest, each by pull request |
 
-In a repository that is not the home, run a program by its name: `uvx --from glyphh-sdk glyphh-sdk run commit …`.
-The first program run signs the person in (`glyphh-sdk sign-in`, a device code they approve in the browser).
+In a repository that is not the home, run a program by its name: `uvx glyphh run commit …`.
+The first program run signs the person in (`uvx glyphh sign-in`, a device code they approve in the browser).
 
 Each program asks Glyphh for a permit before every git action, so it does only what the current stage allows. When
 one is refused, it prints `{"error": {"reason", "message"}}`: the message says what to run instead. `held`: a person

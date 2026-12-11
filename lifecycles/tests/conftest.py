@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from glyphh_sdk import client, install
+from glyphh import client, install
 
 Answer = tuple[int, dict[str, Any]]
 
