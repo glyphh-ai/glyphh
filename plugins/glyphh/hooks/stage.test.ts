@@ -31,6 +31,6 @@ test('stage_advance is refused without a full passing run at the head', () => {
 
 test('where reads the root and head, or nothing outside a repository', async () => {
   const answers: Record<string, string> = { '--show-toplevel': '/r\n', HEAD: `${HEAD}\n` }
-  expect(await where(async (args) => answers[args[1]] ?? '')).toEqual({ root: '/r', head: HEAD })
+  expect(await where(async (args) => answers[args[1] ?? ''] ?? '')).toEqual({ root: '/r', head: HEAD })
   expect(await where(async () => '')).toBe(null)
 })

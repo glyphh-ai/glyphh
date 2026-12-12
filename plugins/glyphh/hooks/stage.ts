@@ -12,7 +12,7 @@ const PROGRAM = new RegExp(`(?:programs[\\\\/]stage-|glyphh run (?:glyphh/)?stag
 // The stage program a command line runs, and whether it runs every rule.
 export function stageRun(command: string): { kind: string; full: boolean } | null {
   const found = PROGRAM.exec(command)
-  return found ? { kind: found[1], full: !/(^|\s)--only(\s|=|$)/.test(command) } : null
+  return found ? { kind: found[1] ?? '', full: !/(^|\s)--only(\s|=|$)/.test(command) } : null
 }
 
 // The program's outputs: the last line of what it printed that is its JSON.
