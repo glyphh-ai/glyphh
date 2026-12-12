@@ -5,7 +5,7 @@ A program is `program.json` (its contract) and `program.py` (its code), run with
 before every git action, runs git with argument lists only, and reports each step. Nothing in it decides a gate.
 """
 
-__version__ = "7.0.0"
+__version__ = "7.1.0"
 
 from glyphh.errors import GlyphhError  # noqa: E402
 from glyphh.program import Program  # noqa: E402

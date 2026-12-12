@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "glyphh"
-version = "7.0.0"
+version = "7.1.0"
 license = "Apache-2.0"
 description = "Run Glyphh lifecycle programs: permits from Glyphh, git within a program's allowance, hash-locked defaults."
 readme = "README.md"

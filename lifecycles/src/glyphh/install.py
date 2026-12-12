@@ -13,7 +13,7 @@ from glyphh import lock, resources
 from glyphh.errors import ContractRefused
 from glyphh.project import FOLDER
 
-DEFAULT_LIFECYCLE = "glyphh/adlc@1.0.0"
+DEFAULT_LIFECYCLE = "glyphh/adlc@1.1.0"
 DEFAULT_SERVER = "https://api.glyphh.ai"
 
 

@@ -1,6 +1,6 @@
 # glyphh
 
-The Glyphh plugin for Claude Code, 6.8.1 (release notes: [CHANGELOG.md](CHANGELOG.md)): architectures for what you
+The Glyphh plugin for Claude Code, 6.9.0 (release notes: [CHANGELOG.md](CHANGELOG.md)): architectures for what you
 want to build.
 
 Tell Claude what you want to build. It asks what it needs to, works out the architecture ("how would Timmerman

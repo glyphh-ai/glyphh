@@ -2,6 +2,17 @@
 
 Newest first. The version is `.claude-plugin/plugin.json`'s and the marketplace's.
 
+## 6.9.0 — 2026-12-11
+
+Stage standards (docs/specs/stage-standards.md in glyphh-ai/server). The `glyphh` skill runs `glyphh/stage-<kind>`
+before advancing a stage, fixes the deterministic failures first (re-running named rules with `--only`), runs each
+judge as a fresh subagent given only its brief (`stage_judge`, then `stage_judge_done` with citations), and runs the
+program again in full before `stage_advance`. It has the new tools `patterns`, `pattern`, `stage_standard`,
+`stage_program`, `stage_judge` and `stage_judge_done`. The hook notes each stage program run with its commit and
+refuses `stage_advance` until a full, passing run is noted at the head commit (`hooks/stage.ts`); Glyphh's
+`stage_standard` gate stays the authority. The ADLC is 1.1.0, with a UX stage of its own; the stage programs ship
+in `glyphh` 7.1.0 on PyPI.
+
 ## 6.8.1 — 2026-12-11
 
 The lifecycle SDK is `glyphh` on PyPI (7.0.0), no longer `glyphh-sdk`: the hook's refusals and the `glyphh` skill

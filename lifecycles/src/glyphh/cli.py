@@ -5,6 +5,7 @@
     glyphh upgrade        Glyphh's defaults and the lock moved to this SDK's release
     glyphh verify         .glyphh/glyphh/ hashes as published (exit 1 with every problem)
     glyphh check lifecycle|program <path>      a lifecycle.json or program folder against its schema
+    glyphh check <standard>#<check>            one script check of a stage standard, computed here
     glyphh hash <path>    the hash Glyphh records for a lifecycle.json, a program folder or a file
     glyphh run <program> [--input …]           commit, open-pr, start-step, …
     glyphh sign-in
@@ -24,6 +25,7 @@ from glyphh import project as projects
 from glyphh.client import Client
 from glyphh.errors import GlyphhError, NotGoverned
 from glyphh.gitrun import Git
+from glyphh.stage import engine as stage
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -39,9 +41,9 @@ def _parser() -> argparse.ArgumentParser:
     init.add_argument("--force", action="store_true")
     sub.add_parser("upgrade", help="move .glyphh/glyphh/ and the lock to this SDK's defaults")
     sub.add_parser("verify", help="check .glyphh/glyphh/ against Glyphh's published hashes")
-    check = sub.add_parser("check", help="check a lifecycle.json or a program folder")
-    check.add_argument("kind", choices=["lifecycle", "program"])
-    check.add_argument("path", type=Path)
+    check = sub.add_parser("check", help="check a lifecycle.json, a program folder, or one stage standard check")
+    check.add_argument("kind", help="lifecycle, program, or a qualified check id (glyphh/stage/plan#plan-order-check)")
+    check.add_argument("path", type=Path, nargs="?")
     hashed = sub.add_parser("hash", help="the hash Glyphh records")
     hashed.add_argument("path", type=Path)
     run = sub.add_parser("run", help="run a program by its name", add_help=False)
@@ -73,11 +75,22 @@ def cmd_hash(path: Path) -> str:
     return hashing.file_hash(path)
 
 
-def cmd_check(kind: str, path: Path) -> None:
+def cmd_check(kind: str, path: Path | None) -> None:
+    if kind not in ("lifecycle", "program") or path is None:
+        raise GlyphhError("check takes lifecycle <path>, program <path> or <standard>#<check>", reason="usage")
     if kind == "program":
         contracts.load(path)
     else:
         lifecycles.load(path)
+
+
+def cmd_check_one(qualified: str, here: Path) -> int:
+    """A stage standard's script check, computed over this project as its stage program would; exit 0 on pass."""
+    project = projects.load(here)
+    reads = stage.Reads(Client(project.server, auth.token_for(project.server)), project.slug)
+    outcome, detail, at = stage.one(qualified, reads, project.root)
+    print(f"{qualified}: {outcome}: {detail}" + (f" (at {', '.join(at)})" if at else ""))
+    return 0 if outcome == "pass" else 1
 
 
 def cmd_run(program: str, argv: Sequence[str], cwd: Path) -> int:
@@ -114,6 +127,8 @@ def _dispatch(args: argparse.Namespace, here: Path) -> int:
     elif args.command == "verify":
         lock.verify(projects.load(here).folder)
         print("Glyphh's defaults hash as published.")
+    elif args.command == "check" and "#" in args.kind:
+        return cmd_check_one(args.kind, here)
     elif args.command == "check":
         cmd_check(args.kind, args.path)
         print(f"{args.path}: valid")

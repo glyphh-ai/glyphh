@@ -6,6 +6,7 @@ always as the lifecycle says. Every path is under `/v1/projects/{slug}/lifecycle
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 from glyphh.context import Context
 
@@ -60,6 +61,28 @@ class GlyphhApi:
         if isinstance(pull, dict):
             answer = answer | {"manifest": pull, "manifest_pull_request": pull.get("url")}
         return answer
+
+    def start_stage_program(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Start a stage program run: `{program, version, hash, effective_hash, commits, only?}` (stage standards
+        spec, section 12)."""
+        return self.ctx.client.post(f"{self.ctx.base}/stage_programs", body)
+
+    def stage_program_phase(self, run: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Send a phase's script outcomes `{phase, checks, detected?}`, or finish with `{finished: true,
+        citations}`, which answers the decision, the failed rules worst first and the judges still to run."""
+        return self.ctx.client.patch(f"{self.ctx.base}/stage_programs/{run}", body)
+
+    def stage_program(self, run: str) -> dict[str, Any]:
+        """A stage program run's record."""
+        return self.ctx.client.get(f"{self.ctx.base}/stage_programs/{run}")
+
+    def judge_brief(self, rule: str) -> dict[str, Any]:
+        """The current run's brief for one rule's judge: all a judge may see."""
+        return self.ctx.client.get(f"{self.ctx.base}/judges/{quote(rule, safe='')}")
+
+    def judge_done(self, rule: str, output: dict[str, Any]) -> dict[str, Any]:
+        """A judge's answer for its rule, its citations among it."""
+        return self.ctx.client.post(f"{self.ctx.base}/judges/{quote(rule, safe='')}/done", {"output": output})
 
     def advance(self, commit: str) -> dict[str, Any]:
         """Gate the current run at a commit; every gate is answered, each with what it lacks."""

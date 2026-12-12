@@ -200,8 +200,8 @@ its time and who started it. Never draw these yourself.
 
 ## The lifecycle and its programs
 
-A project follows one **lifecycle**, Glyphh's ADLC (`glyphh/adlc@1.0.0`) unless its org chose another: stages from
-requirements through architecture, components, PRD and UX, plan, build, judge and approval to release, each with
+A project follows one **lifecycle**, Glyphh's ADLC (`glyphh/adlc@1.1.0`) unless its org chose another: stages from
+requirements through architecture, components, PRD, UX, plan, build, judge and approval to release, each with
 the documents it reads and writes, its gates, the programs it allows and the git actions it allows. A repository
 that follows one holds `.glyphh/project.json`. In its home repository `.glyphh/` holds everything: Glyphh's defaults
 in `.glyphh/glyphh/` (read only and hash locked), the org's own lifecycles and programs, the artifacts and the
@@ -245,6 +245,38 @@ move on with `stage_advance`. `branch`: start the step with start-step. `lock`: 
 edited; restore it with glyphh-update, never by hand. Approving a stage and returning it are the person's, on the
 platform or in the `lifecycle_view` panel, never yours. A document can be written only in a stage that writes its
 type (`E_CONFLICT`, `reason: "stage"`): go back through the lifecycle, not around it.
+
+### Stage standards: run the stage program before advancing
+
+Every stage but the start has a stage standard and one program that governs it, `glyphh/stage-<kind>` (requirements,
+architecture, components, prd, ux, plan, build for each plan step, judge, approval, release). Its effective standard
+is the stage's base rules, the disciplines, the rules of every pattern the architecture declares (scoped to that
+pattern's components) and the org's own. The stage cannot be left without a full run of its program, at the head
+commit, that passed: the `stage_standard` gate.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `patterns`, `pattern` | none; `name` | The patterns Glyphh publishes (Postgres, knowledge graph, queue, …), their signatures in the code; one whole |
+| `stage_standard` | `slug`, `kind` | The stage's effective standard: every rule, the layer it came from, its params as tightened |
+| `stage_program` | `slug`, `run` (optional) | The stage program's last run, or one: each rule's result, the failures worst first, the judges still to run |
+| `stage_judge` | `slug`, `kind`, `rule` | The brief for one rule's judge: all the judge may see |
+| `stage_judge_done` | `slug`, `kind`, `rule`, `output` | The judge's answer, its citations among it |
+
+1. **Run it** before you advance, after writing the stage's documents into `.glyphh/artifacts/` and committing
+   them: `uv run .glyphh/glyphh/programs/stage-<kind>/program.py` (`uvx glyphh run stage-<kind>` outside the home).
+   It prints the decision, each failed rule with why, and a line `Run stage_judge for <kind> <rule>` for each
+   judge still owed.
+2. **Fix the deterministic failures first**: schema, completeness, references, arithmetic, graph, repository. Each
+   says what it found and where; change the artifact or the code, not the standard. While fixing, re-run only the
+   failed rules with `--only <rule>`; such a run never passes the gate. `uvx glyphh check <standard>#<check>`
+   computes one check.
+3. **Run each judge as a subagent with the brief only.** For every `Run stage_judge` line: call `stage_judge` for
+   the brief, start a fresh subagent (the Task tool) with nothing but that brief, never this conversation, and pass
+   its answer, with a citation (an artifact section or a `path:line`, and the words quoted exactly) for every claim,
+   to `stage_judge_done`. One judge per rule. A citation that does not check fails the judge.
+4. **Run it again in full**, at the head commit, until it passes; then `stage_advance`. The plugin's hook refuses
+   `stage_advance` until it has seen a full passing run at the head; Glyphh's gate answers the same. A pattern found
+   in the code and not declared fails the build: declare it in the architecture, or remove what added it.
 
 ## The UX design: screens the build must match
 

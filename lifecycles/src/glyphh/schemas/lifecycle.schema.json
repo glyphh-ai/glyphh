@@ -75,7 +75,7 @@
         "type": {"enum": ["artifact", "check", "standards", "approval", "evidence"]},
         "types": {"type": "array", "items": {"$ref": "#/$defs/artifact"}},
         "check": {"enum": ["code_check", "pipeline_scan", "ux_check", "ux_verify", "lock"]},
-        "standards": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}},
+        "standards": {"type": "array", "items": {"type": "string", "pattern": "^([a-z0-9-]+|[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9/-]*)$"}},
         "count": {"type": "integer", "minimum": 1},
         "by": {"enum": ["member", "admin"]},
         "evidence": {"$ref": "#/$defs/evidence"}

@@ -40,7 +40,7 @@ def test_graph_rules() -> None:
 
 def test_external_stages_need_their_contract() -> None:
     stage = {"id": "provision", "kind": "external"}
-    assert changed(lambda d: d["stages"].append(stage))[0].startswith("stages/10")
+    assert changed(lambda d: d["stages"].append(stage))[0].startswith("stages/11")
 
 
 def test_load_refuses_a_bad_file(tmp_path) -> None:
