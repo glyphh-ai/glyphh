@@ -3,9 +3,12 @@
 // `gh pr create|merge`, `gh release create` and their equivalents are refused with the program to run instead,
 // and nothing writes into `.glyphh/glyphh/` (docs/specs/lifecycles.md, section 12, layer 1). It reads the
 // command line only: a program's own git, run from Python, is not seen here. Anywhere else it does nothing.
+// It also notes each `glyphh/stage-<kind>` run, and refuses Glyphh's `stage_advance` until a full, passing run is
+// noted at the head commit (./stage.ts); Glyphh's gate stays the authority.
 
 import type { Register } from 'claude-code'
 import { check, DEFAULTS_DIR, refusal } from './guard'
+import { isAdvance, outputs, refusal as stageRefusal, stageRun, type StageRun } from './stage'
 
 type Fs = { exists: (path: string) => Promise<boolean> }
 
@@ -35,7 +38,47 @@ export async function governed(fs: Fs, dir: string): Promise<boolean> {
   return false
 }
 
+type Git = (args: string[]) => Promise<string>
+
+// The repository's root and head commit, or nothing outside a repository.
+export async function where(git: Git): Promise<{ root: string; head: string } | null> {
+  const root = (await git(['rev-parse', '--show-toplevel'])).trim()
+  const head = (await git(['rev-parse', 'HEAD'])).trim()
+  return root && head ? { root, head } : null
+}
+
 export const register: Register = (on) => {
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const stage = stageRun(e.command)
+    if (!stage) return next(e)
+    const ran = await next(e)
+    try {
+      const said = ran.deny === undefined ? outputs(ran.text ?? '') : null
+      const cwd = await $.session.cwd()
+      const git: Git = async (args) => (await $.process.run(['git', '-C', cwd, ...args])).stdout
+      const at = said ? await where(git) : null
+      if (said && at) {
+        const noted: StageRun = { ...stage, ...said, head: at.head }
+        await $.store.set(`stage-run:${at.root}`, noted)
+      }
+    } catch {
+      // noting the run is a convenience; the run's own result stands
+    }
+    return ran
+  }).catch(($, e, next) => (next.called ? { deny: 'Glyphh: the stage program run could not be noted.' } : next(e)))
+
+  on('tool.call', async ($, e, next) => {
+    if (!isAdvance(e.tool)) return next(e)
+    const cwd = await $.session.cwd()
+    if (!(await governed({ exists: (path: string) => $.fs.exists(path) }, cwd))) return next(e)
+    const git: Git = async (args) => (await $.process.run(['git', '-C', cwd, ...args])).stdout
+    const at = await where(git)
+    if (!at) return next(e)
+    const last = (await $.store.get(`stage-run:${at.root}`)) as StageRun | undefined
+    const why = stageRefusal(last, at.head)
+    return why ? { deny: `Glyphh: ${why}` } : next(e)
+  }).catch(($, e, next) => next(e))
+
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const hits = check(e.command)
     if (!hits.length) return next(e)

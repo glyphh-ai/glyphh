@@ -19,8 +19,8 @@ def test_home_layout(tmp_path: Path) -> None:
     assert (tmp_path / ".glyphh" / "artifacts").is_dir()
     (tmp_path / "sub").mkdir()
     found = project.load(tmp_path / "sub")
-    assert found.is_home and found.pin == "glyphh/adlc@1.0.0" and found.server == "https://api.glyphh.ai"
-    assert found.lifecycle().name == "glyphh/adlc@1.0.0"
+    assert found.is_home and found.pin == "glyphh/adlc@1.1.0" and found.server == "https://api.glyphh.ai"
+    assert found.lifecycle().name == "glyphh/adlc@1.1.0"
     lock.verify(found.folder)
 
 
@@ -70,7 +70,7 @@ def test_every_kind_of_tampering_is_found(tmp_path: Path) -> None:
     (folder / "glyphh" / "extra.txt").write_text("x")
     (folder / "glyphh" / "programs" / "merge" / "program.json").unlink()
     found = lock.problems(folder)
-    assert "glyphh/programs/sync/program.py: edited (it does not hash to Glyphh 1.0.0)" in found
+    assert "glyphh/programs/sync/program.py: edited (it does not hash to Glyphh 1.1.0)" in found
     assert "glyphh/extra.txt: not one of Glyphh's files" in found
     assert "glyphh/programs/merge/program.json: missing" in found
     with pytest.raises(LockBroken):

@@ -1,0 +1,34 @@
+{
+  "id": "glyphh/stage-plan",
+  "version": "1.0.0",
+  "title": "Govern the plan",
+  "summary": "Compute every script check of the effective plan standard over the artifacts and the repository, phase by phase, send each outcome to Glyphh, check the judges' citations, and report the decision and the judges still to run.",
+  "kinds": ["plan"],
+  "inputs": {
+    "stage_run": {"type": "string", "required": false, "about": "The stage run governed; the current one when left out"},
+    "only": {"type": "array", "items": "string", "required": false, "max": 50, "about": "Rules to re-run after a fix; such a run never passes the gate"}
+  },
+  "outputs": {
+    "run": {"type": "string"},
+    "decision": {"type": "string"},
+    "rules": {"type": "integer"},
+    "failed": {"type": "array", "items": "string"}
+  },
+  "steps": [
+    {"id": "resolve", "kind": "glyphh", "title": "Fetch the effective standard and start the run"},
+    {"id": "structure", "kind": "script", "title": "Validate the artifact's shape and headings"},
+    {"id": "completeness", "kind": "script", "title": "Every section present, every count met"},
+    {"id": "references", "kind": "script", "title": "Every reference resolves, every component in a step"},
+    {"id": "arithmetic", "kind": "script", "title": "The numbers add up"},
+    {"id": "graph", "kind": "script", "title": "The steps in a valid order"},
+    {"id": "repository", "kind": "script", "title": "The repository's checks"},
+    {"id": "human", "kind": "human", "title": "A person decides the facts only a person can"},
+    {"id": "judges", "kind": "judge", "title": "One judge per rule, its citations checked"},
+    {"id": "decide", "kind": "glyphh", "title": "Glyphh computes each rule's result and the decision"}
+  ],
+  "edges": [["resolve", "structure"], ["structure", "completeness"], ["completeness", "references"], ["references", "arithmetic"], ["arithmetic", "graph"], ["graph", "repository"], ["repository", "human"], ["human", "judges"], ["judges", "decide"]],
+  "git": {"actions": [], "files": {"write": []}},
+  "standards": ["glyphh/stage/plan"],
+  "python": ">=3.12",
+  "sdk": ">=7.1,<8"
+}

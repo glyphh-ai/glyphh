@@ -1,9 +1,9 @@
 {
   "id": "glyphh/adlc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Agentic Development Lifecycle",
   "summary": "Humans set intent, agents build, humans judge.",
-  "baseline": "glyphh/baseline@1",
+  "baseline": "glyphh/baseline@2",
   "start": "start",
   "stages": [
     {
@@ -15,52 +15,58 @@
       "id": "requirements", "kind": "requirements", "title": "Intent and requirements",
       "about": "Human and agent: the goal, users, constraints and data, written as a short requirements document a person approves.",
       "writes": ["requirements"], "approves": ["requirements"],
-      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+      "programs": ["start-step", "commit", "open-pr", "stage-requirements"], "git": ["branch", "commit", "push", "pull_request"]
     },
     {
       "id": "architecture", "kind": "architecture", "title": "Architecture and design",
-      "about": "Agent drafts, human edits: one living architecture, read from the approved requirements, approved by a person.",
+      "about": "Agent drafts, human edits: one living architecture, read from the approved requirements, held to the architecture standard and its patterns, approved by a person.",
       "reads": ["requirements"], "writes": ["architecture"], "approves": ["architecture"],
-      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+      "programs": ["start-step", "commit", "open-pr", "stage-architecture"], "git": ["branch", "commit", "push", "pull_request"]
     },
     {
       "id": "components", "kind": "components", "title": "Components",
       "about": "The components and their calls, and the blueprint that makes them runnable.",
       "reads": ["architecture"], "writes": ["components", "blueprint"], "approves": ["components"],
-      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+      "programs": ["start-step", "commit", "open-pr", "stage-components"], "git": ["branch", "commit", "push", "pull_request"]
     },
     {
-      "id": "prd", "kind": "prd", "title": "Spec / PRD and UX",
-      "about": "Agent drafts, human edits: the product requirements, the screens and the design system they follow.",
-      "reads": ["requirements", "architecture"], "writes": ["prd", "ux", "design-system"], "approves": ["prd", "ux"],
-      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+      "id": "prd", "kind": "prd", "title": "Spec / PRD",
+      "about": "Agent drafts, human edits: the product requirements, every feature traced to the requirements.",
+      "reads": ["requirements", "architecture"], "writes": ["prd"], "approves": ["prd"],
+      "programs": ["start-step", "commit", "open-pr", "stage-prd"], "git": ["branch", "commit", "push", "pull_request"]
+    },
+    {
+      "id": "ux", "kind": "ux", "title": "UX",
+      "about": "Agent drafts, human edits: every screen as a mockup, to the design system it follows.",
+      "reads": ["prd", "architecture"], "writes": ["ux", "design-system"], "approves": ["ux"],
+      "programs": ["start-step", "commit", "open-pr", "stage-ux"], "git": ["branch", "commit", "push", "pull_request"]
     },
     {
       "id": "plan", "kind": "plan", "title": "Plan",
       "about": "Agent: a task list, each task with its test cases and the standards it meets. Nothing is built until a person approves it.",
       "reads": ["prd", "architecture", "components"], "writes": ["plan"], "approves": ["plan"],
-      "programs": ["start-step", "commit", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+      "programs": ["start-step", "commit", "open-pr", "stage-plan"], "git": ["branch", "commit", "push", "pull_request"]
     },
     {
       "id": "build", "kind": "build", "title": "Build, step by step", "repeat": "per_step",
       "about": "Agent: each plan step on its own branch, its tests run, its checks clean, before the next starts.",
       "reads": ["plan", "architecture", "components", "ux"], "writes": ["blueprint"],
-      "programs": ["start-step", "commit", "sync", "open-pr"], "git": ["branch", "commit", "push", "pull_request"]
+      "programs": ["start-step", "commit", "sync", "open-pr", "stage-build"], "git": ["branch", "commit", "push", "pull_request"]
     },
     {
       "id": "judge", "kind": "judge", "title": "Agent self-check",
       "about": "The audit at the build's head commit: every standard the plan names judged, no open fail.",
-      "reads": ["plan"], "programs": [], "git": []
+      "reads": ["plan"], "programs": ["stage-judge"], "git": []
     },
     {
       "id": "approval", "kind": "approval", "title": "Human review",
       "about": "A person other than the author approves, or returns it to the build or the plan.",
-      "programs": ["merge"], "git": ["merge"]
+      "programs": ["stage-approval", "merge"], "git": ["merge"]
     },
     {
       "id": "release", "kind": "release", "title": "Release",
       "about": "Glyphh tags each changed repository in order and the release manifest is merged in the home.",
-      "programs": ["release"], "git": ["tag"]
+      "programs": ["stage-release", "release"], "git": ["tag"]
     }
   ],
   "edges": [
@@ -68,7 +74,8 @@
     {"from": "requirements", "to": "architecture"},
     {"from": "architecture", "to": "components"},
     {"from": "components", "to": "prd"},
-    {"from": "prd", "to": "plan"},
+    {"from": "prd", "to": "ux"},
+    {"from": "ux", "to": "plan"},
     {"from": "plan", "to": "build"},
     {"from": "build", "to": "judge"},
     {"from": "judge", "to": "approval"},

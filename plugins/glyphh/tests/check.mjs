@@ -38,6 +38,8 @@ export const TOOLS = [
   // lifecycles and programs (docs/specs/lifecycles.md, section 16)
   'stage', 'stage_advance', 'lifecycles', 'lifecycle', 'lifecycle_view', 'programs', 'program', 'program_view',
   'revisions', 'revision', 'git_history', 'project_repos', 'project_repo_add', 'releases', 'release',
+  // stage standards, patterns and the stage programs (docs/specs/stage-standards.md, section 12)
+  'patterns', 'pattern', 'stage_standard', 'stage_program', 'stage_judge', 'stage_judge_done',
 ];
 // Arguments, fields of an answer, values, and names that are not tools. `plan` and `invite` are tools too.
 const WORDS = [
@@ -57,6 +59,8 @@ const WORDS = [
   'from_design_system', 'tokens', 'decisions', 'patterns', 'remove_patterns',
   // lifecycles and programs
   'type', 'number', 'version', 'held', 'uv', 'branch', 'lock',
+  // stage standards
+  'kind', 'rule', 'run', 'output',
 ];
 
 const problems = [];

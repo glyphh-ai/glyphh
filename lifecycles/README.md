@@ -1,6 +1,6 @@
 # glyphh
 
-The SDK Glyphh's lifecycle programs run on, Glyphh's default lifecycle (`glyphh/adlc@1.0.0`) and default programs,
+The SDK Glyphh's lifecycle programs run on, Glyphh's default lifecycle (`glyphh/adlc@1.1.0`) and default programs,
 and the JSON Schemas for `lifecycle.json`, `program.json`, `project.json`, `glyphh.lock` and a release manifest.
 The design is `docs/specs/lifecycles.md` in glyphh-ai/server.
 
@@ -28,6 +28,29 @@ uv run .glyphh/glyphh/programs/open-pr/program.py --summary "API keys"
 
 In a repository that is not the home, run a default by its name: `uvx glyphh run commit …`. The other commands
 are `glyphh upgrade`, `glyphh verify`, `glyphh check lifecycle|program <path>` and `glyphh hash <path>`.
+
+## Stage programs
+
+Each stage kind with a stage standard has one governing program, `glyphh/stage-<kind>` (requirements,
+architecture, components, prd, ux, plan, build, judge, approval, release), and the ADLC 1.1.0 lists it on its stage.
+The design is `docs/specs/stage-standards.md` in glyphh-ai/server, sections 4.3, 5 and 12.
+
+```
+uv run .glyphh/glyphh/programs/stage-architecture/program.py              # a full run: the only kind the gate takes
+uv run .glyphh/glyphh/programs/stage-architecture/program.py --only qa-set  # re-run a rule after a fix
+uvx glyphh check glyphh/stage/architecture#qa-shape                         # one script check, computed here
+```
+
+A run (`glyphh.stage.govern`) fetches the stage's effective standard, reads the artifacts from `.glyphh/artifacts/`
+(else each type's latest revision from Glyphh), and computes every `script` check phase by phase: `structure`,
+`completeness`, `references`, `arithmetic`, `graph`, `repository`. A check with an `assert` is computed in-process
+by its op (`glyphh.stage.ops`: the generic ops and the named computations, from latency budgets to WCAG contrast);
+one without runs its `run` in the repository and passes on exit 0. A failure in `structure` stops the run, as does
+a `high` or `critical` one in `completeness`; the later phases always all run. The repository phase sends the
+patterns found by every published pattern's signatures (`glyphh.stage.detect`). The run then checks each judge's
+citations it has (`glyphh.stage.citations`), finishes, and prints the decision and each `Run stage_judge for <kind>
+<rule>` still owed. Glyphh computes every rule's result and the decision; nothing in the kit is learned or
+statistical.
 
 ## Hashes
 
